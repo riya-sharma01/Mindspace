@@ -4,6 +4,8 @@ import { KIND_LABEL, STATUS_LABEL, IDEA_LABEL, type Kind, type Summary } from "@
 
 const ICON: Record<Kind, typeof File> = { file: File, link: Link2, snippet: TextQuote, note: StickyNote, idea: Lightbulb };
 
+function host(u: string) { try { return new URL(u).hostname.replace(/^www\./, ""); } catch { return ""; } }
+
 export function ResourceList({ rows, view = "list" }: { rows: Summary[]; view?: "list" | "grid" }) {
   return (
     <ul className={view === "grid" ? "grid gap-3 sm:grid-cols-2 lg:grid-cols-3" : "divide-y divide-line rounded-panel border border-line bg-surface"}>
@@ -16,7 +18,7 @@ export function ResourceList({ rows, view = "list" }: { rows: Summary[]; view?: 
               <span className="min-w-0">
                 <span className="block truncate text-card">{r.title}</span>
                 <span className="block text-meta text-muted">
-                  {KIND_LABEL[r.kind]} · {r.kind === "idea" && r.idea_status ? IDEA_LABEL[r.idea_status] : STATUS_LABEL[r.status]} · {new Date(r.created_at).toLocaleDateString()}
+                  {KIND_LABEL[r.kind]}{r.source_url ? ` · ${host(r.source_url)}` : ""} · {r.kind === "idea" && r.idea_status ? IDEA_LABEL[r.idea_status] : STATUS_LABEL[r.status]} · {new Date(r.created_at).toLocaleDateString()}
                 </span>
                 {r.description && <span className="mt-1 line-clamp-2 block text-meta text-muted">{r.description}</span>}
               </span>

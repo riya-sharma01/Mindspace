@@ -4,8 +4,8 @@ export type NavItem = { slug: string; href: string; label: string; icon: LucideI
 
 export const NAV: NavItem[] = [
   { slug: "home", href: "/", label: "Home", icon: Home, phase: 1, blurb: "", mobile: true },
-  { slug: "inbox", href: "/inbox", label: "Inbox", icon: Inbox, phase: 2, blurb: "Everything you capture lands here first: files, links, snippets and notes, with your reason for saving it.", mobile: true },
-  { slug: "library", href: "/library", label: "My Library", icon: Library, phase: 2, blurb: "All your resources in grid, list, table, timeline and category views, with filters and version history.", mobile: true },
+  { slug: "inbox", href: "/inbox", label: "Inbox", icon: Inbox, phase: 2, blurb: "Everything you capture lands here first: files, links, snippets and notes, with your reason for saving it." },
+  { slug: "library", href: "/library", label: "Saved", icon: Library, phase: 2, blurb: "All your resources in grid, list, table, timeline and category views, with filters and version history.", mobile: true },
   { slug: "projects", href: "/projects", label: "Projects", icon: FolderKanban, phase: 2, blurb: "Project spaces that hold documents, notes, tasks and related resources, without copying files.", mobile: true },
   { slug: "notes", href: "/notes", label: "Notes & Ideas", icon: NotebookPen, phase: 2, blurb: "A writing workspace with Markdown, backlinks and idea stages from raw idea to implemented." },
   { slug: "graph", href: "/graph", label: "Knowledge Graph", icon: Network, phase: 4, blurb: "See how your resources, notes and projects connect, and why a connection was suggested." },

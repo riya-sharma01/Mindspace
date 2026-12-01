@@ -4,8 +4,8 @@ export type Resource = {
   reason: string | null; priority: string; status: string; idea_status: string | null; review_date: string | null;
   created_at: string; updated_at: string; last_accessed_at: string | null;
 };
-export type Summary = Pick<Resource, "id" | "kind" | "title" | "description" | "status" | "idea_status" | "created_at">;
-export const SUMMARY_COLS = "id,kind,title,description,status,idea_status,created_at";
+export type Summary = Pick<Resource, "id" | "kind" | "title" | "description" | "status" | "idea_status" | "created_at" | "source_url">;
+export const SUMMARY_COLS = "id,kind,title,description,status,idea_status,created_at,source_url";
 export type FileRow = { id: string; storage_path: string; file_name: string; mime_type: string | null; size_bytes: number; sha256: string | null };
 export type Project = { id: string; title: string; description: string | null; objectives: string | null; status: string; start_date: string | null; target_date: string | null };
 

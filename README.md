@@ -34,3 +34,11 @@ Resources, files and storage buckets (with RLS), inbox capture, library views, p
 - Library: list/grid views, search, status and type filters, pagination. Resource page: edit details, tags, status, priority, review date, download via 5-minute signed URL.
 - Projects: create, edit, link existing resources (no file copies). Notes & Ideas: create and edit with idea stages. Trash: restore or permanently delete after confirmation.
 - Not yet built: timeline/table/category views, bulk actions, version history, Markdown rendering and autosave, backlinks, templates, camera capture, full-text search (Phase 4), project activity feed.
+
+## Quick save and reminders (Phase 2b)
+- Run `supabase/migrations/0003_reminders.sql`, then `npm install` (adds `web-push`).
+- Home is now one screen: paste a link, tap a category, tap a reminder time, Save. Search is the box at the top; it covers notes, tags, links and titles.
+- **Android share menu:** build and install the app (`npm run build && npm start`, over HTTPS for a phone) and "Mindspace" appears in Android's Share sheet. Shared links open `/share` with the link prefilled.
+- **Reminders while the app is open:** tap "Turn on reminder notifications" on Home. The app checks every minute.
+- **Reminders while the app is closed (web push):** needs `npx web-push generate-vapid-keys`, the VAPID and `SUPABASE_SERVICE_ROLE_KEY` / `CRON_SECRET` values in `.env.local`, a deployed HTTPS site, and a scheduler calling `GET /api/cron/reminders` every minute with header `Authorization: Bearer <CRON_SECRET>` (for example Supabase `pg_cron` + `pg_net`, or any cron service). The service-role key bypasses security: keep it server-side only, never in a `NEXT_PUBLIC_` variable.
+- Titles are fetched automatically for YouTube links only. Instagram and TikTok usually block this, so your note and category are what you will search by.

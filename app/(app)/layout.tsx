@@ -5,6 +5,9 @@ import { signOut } from "@/app/auth/actions";
 import { Sidebar } from "@/components/sidebar";
 import { BottomNav } from "@/components/bottom-nav";
 import { ThemeToggle } from "@/components/theme";
+import { ReminderWatcher } from "@/components/reminders";
+import Link from "next/link";
+import { Plus } from "lucide-react";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const supabase = await createClient();
@@ -24,6 +27,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         </header>
         <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-8 pb-28 md:px-8 md:pb-10">{children}</main>
       </div>
+      <ReminderWatcher />
+      <Link href="/share" aria-label="Save something" className="fixed bottom-20 right-4 z-40 grid h-14 w-14 place-items-center rounded-full bg-accent text-on-accent shadow-raised md:hidden"><Plus size={26} /></Link>
       <BottomNav />
     </div>
   );

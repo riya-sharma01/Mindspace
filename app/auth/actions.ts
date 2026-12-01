@@ -11,7 +11,8 @@ export async function signIn(formData: FormData) {
     password: String(formData.get("password") ?? ""),
   });
   if (error) redirect(`/login?error=${msg("Email or password is incorrect, or the email is not verified yet.")}`);
-  redirect("/");
+  const next = String(formData.get("next") ?? "");
+  redirect(next.startsWith("/") && !next.startsWith("//") ? next : "/");
 }
 
 export async function signUp(formData: FormData) {

@@ -195,3 +195,63 @@ export async function unlinkResource(formData: FormData) {
   revalidatePath(back);
   redirect(`${back}${sep(back)}ok=${enc("Removed from project. The resource itself is untouched.")}`);
 }
+
+// ---- Quick save and reminders ----
+async function youtubeTitle(u: URL): Promise<string | null> {
+  if (!/^(www\.|m\.)?(youtube\.com|youtu\.be)$/.test(u.hostname)) return null; // fixed hosts only: never fetch arbitrary user URLs from the server
+  try {
+    const r = await fetch(`https://www.youtube.com/oembed?format=json&url=${enc(u.toString())}`, { signal: AbortSignal.timeout(3000) });
+    if (!r.ok) return null;
+    return ((await r.json()) as { title?: string }).title ?? null;
+  } catch { return null; }
+}
+
+export async function quickSave(formData: FormData) {
+  const { supabase, user } = await ctx();
+  const raw = str(formData, "url"), note = str(formData, "note");
+  const u = parseUrl(raw.match(/https?:\/\/\S+/)?.[0] ?? raw);
+  if (!u) redirect(`/share?error=${enc("Paste a full link starting with http:// or https://.")}`);
+  const when = new Date(str(formData, "remind_at"));
+  const ms = when.getTime() - Date.now();
+  const remind = !Number.isNaN(ms) && ms > -60_000 && ms < 366 * 86_400_000 ? when.toISOString() : null;
+  const title = ((await youtubeTitle(u)) ?? (note ? note.slice(0, 80) : u.hostname.replace(/^www\./, ""))).slice(0, 300);
+  const { data, error } = await supabase.from("resources").insert({
+    owner_id: user.id, kind: "link", title, source_url: u.toString(), description: opt(note), status: "active", remind_at: remind }).select("id").single();
+  if (error || !data) redirect(`/share?error=${enc("Could not save that. Try again.")}`);
+  await setTags(supabase, user.id, data.id, [...formData.getAll("tags").map(String), str(formData, "more_tags")].join(","));
+  await log(supabase, user.id, "resource.quick_saved", data.id);
+  revalidatePath("/"); revalidatePath("/library");
+  redirect(`/?ok=${enc(remind ? "Saved. We'll remind you." : "Saved.")}`);
+}
+
+export async function finishReminder(formData: FormData) {
+  const { supabase } = await ctx();
+  const id = str(formData, "id");
+  if (isId(id)) await supabase.from("resources").update({ remind_at: null, reminded_at: null }).eq("id", id);
+  revalidatePath("/");
+}
+
+export async function snoozeReminder(formData: FormData) {
+  const { supabase } = await ctx();
+  const id = str(formData, "id");
+  if (isId(id)) await supabase.from("resources").update({ remind_at: new Date(Date.now() + 3_600_000).toISOString(), reminded_at: null }).eq("id", id);
+  revalidatePath("/");
+}
+
+export async function getDueReminders(): Promise<{ id: string; title: string }[]> {
+  const { supabase } = await ctx();
+  const { data } = await supabase.from("resources").select("id,title").not("remind_at", "is", null).lte("remind_at", new Date().toISOString()).is("reminded_at", null).neq("status", "deleted").limit(20);
+  return (data ?? []) as { id: string; title: string }[];
+}
+
+export async function ackReminders(ids: string[]) {
+  const { supabase } = await ctx();
+  const clean = ids.filter(isId);
+  if (clean.length) await supabase.from("resources").update({ reminded_at: new Date().toISOString() }).in("id", clean);
+}
+
+export async function savePushSubscription(input: { endpoint: string; p256dh: string; auth: string }) {
+  const { supabase, user } = await ctx();
+  if (!input.endpoint.startsWith("https://")) return;
+  await supabase.from("push_subscriptions").upsert({ owner_id: user.id, endpoint: input.endpoint, p256dh: input.p256dh, auth: input.auth }, { onConflict: "endpoint" });
+}
