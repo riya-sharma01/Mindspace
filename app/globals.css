@@ -1,0 +1,28 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --bg: #F7F8FA; --surface: #FFFFFF; --elevated: #FFFFFF;
+  --text: #172033; --muted: #687386; --border: #E5E9F0;
+  --accent: #5267E8; --on-accent: #FFFFFF;
+  --success: #16865B; --warning: #D99532; --danger: #D64B4B;
+  color-scheme: light;
+}
+.dark {
+  --bg: #10131A; --surface: #191E28; --elevated: #222937;
+  --text: #F0F3F8; --muted: #A2ACBD; --border: #2B3443;
+  --accent: #8292FF; --on-accent: #10131A;
+  color-scheme: dark;
+}
+html, body { background: var(--bg); color: var(--text); }
+body { font-family: var(--font-inter), system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+
+@layer components {
+  .field { @apply w-full rounded-ctl border border-line bg-surface px-3 py-2 text-body text-ink placeholder:text-muted; }
+  .btn { @apply inline-flex min-h-[40px] items-center justify-center gap-2 rounded-ctl px-4 text-label transition-colors; }
+  .btn-primary { @apply btn bg-accent text-on-accent hover:opacity-90; }
+  .btn-quiet { @apply btn border border-line bg-surface text-ink hover:bg-elevated; }
+}

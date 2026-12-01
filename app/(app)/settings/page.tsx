@@ -1,0 +1,25 @@
+import { createClient } from "@/lib/supabase/server";
+import { saveSettings } from "./actions";
+
+export const metadata = { title: "Settings" };
+
+export default async function Settings() {
+  const supabase = await createClient();
+  const { data: s, error } = await supabase.from("user_settings").select("ai_enabled, review_cadence").single();
+  if (error || !s) return <p role="alert" className="text-danger">Settings could not be loaded. Check that migration 0001 has been applied.</p>;
+  return (
+    <div className="space-y-6">
+      <h1 className="text-page">Settings</h1>
+      <form action={saveSettings} className="max-w-xl space-y-6 rounded-panel border border-line bg-surface p-6">
+        <label className="flex items-start gap-3">
+          <input type="checkbox" name="ai_enabled" defaultChecked={s.ai_enabled} className="mt-1 h-4 w-4 accent-[var(--accent)]" />
+          <span><span className="block text-card">Allow AI features</span><span className="text-meta text-muted">When off, no resource content is sent to any AI provider.</span></span>
+        </label>
+        <label className="block text-label">Review reminders
+          <select name="review_cadence" defaultValue={s.review_cadence} className="field mt-1"><option value="weekly">Weekly</option><option value="monthly">Monthly</option></select>
+        </label>
+        <button className="btn-primary" type="submit">Save changes</button>
+      </form>
+    </div>
+  );
+}
