@@ -1,4 +1,4 @@
-# Mindspace (Phase 1: Foundation)
+# Mindspace (Phase 1 Foundation + Phase 2 Core)
 
 Next.js 15 + TypeScript + Tailwind + Supabase (Postgres, Auth). Installable PWA shell.
 
@@ -27,3 +27,10 @@ Capture, library, projects, notes, search, AI, graph, sync/offline data, device 
 
 ## Next: Phase 2
 Resources, files and storage buckets (with RLS), inbox capture, library views, projects, notes and ideas.
+
+## Phase 2 additions
+- Run `supabase/migrations/0002_core.sql` in the SQL Editor (after 0001). It creates resources, files, projects, project links, resource tags, and a private `resources` storage bucket (50 MB limit, type allow-list, per-user folders).
+- Inbox capture: multi-file upload (drag and drop or picker), links, text snippets; optional reason and tags; exact-duplicate warning by SHA-256 (never auto-deleted).
+- Library: list/grid views, search, status and type filters, pagination. Resource page: edit details, tags, status, priority, review date, download via 5-minute signed URL.
+- Projects: create, edit, link existing resources (no file copies). Notes & Ideas: create and edit with idea stages. Trash: restore or permanently delete after confirmation.
+- Not yet built: timeline/table/category views, bulk actions, version history, Markdown rendering and autosave, backlinks, templates, camera capture, full-text search (Phase 4), project activity feed.
