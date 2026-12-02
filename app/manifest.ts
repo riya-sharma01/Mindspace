@@ -4,7 +4,7 @@ export default function manifest(): MetadataRoute.Manifest {
     name: "Mindspace", short_name: "Mindspace",
     description: "A responsible digital memory and knowledge workspace.",
     start_url: "/", scope: "/", display: "standalone",
-    background_color: "#F7F8FA", theme_color: "#5267E8",
+    background_color: "#FAF8FD", theme_color: "#5B3FA8",
     share_target: { action: "/share", method: "GET", params: { title: "title", text: "text", url: "url" } },
     icons: [
       { src: "/icon-192.png", sizes: "192x192", type: "image/png", purpose: "any" },

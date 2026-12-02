@@ -7,6 +7,7 @@ import { NotificationSetup } from "@/components/reminders";
 import { PinGrid } from "@/components/pin-grid";
 import { cardInfo } from "@/lib/thumbs";
 import { Flash } from "@/components/flash";
+import { Greeting } from "@/components/greeting";
 import { getForgotten } from "@/lib/forgotten";
 import { SUMMARY_COLS, type Summary } from "@/lib/types";
 
@@ -19,16 +20,31 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ o
   const { data: s } = await supabase.from("resources").select(SUMMARY_COLS).neq("status", "deleted").order("created_at", { ascending: false }).limit(8);
   const { total: forgotten } = await getForgotten(supabase, 1);
   const reminders = (r ?? []) as Rem[];
+  const { data: { user } } = await supabase.auth.getUser();
+  const name = user?.email?.split("@")[0] ?? "there";
+  const dueNow = reminders.filter((x) => new Date(x.remind_at).getTime() <= Date.now()).length;
+  const { data: tg } = await supabase.from("tags").select("name").order("name").limit(8);
+  const tagNames = ((tg ?? []) as { name: string }[]).map((t) => t.name);
   const recent = (s ?? []) as Summary[];
   const now = Date.now();
   const info = await cardInfo(supabase, (s ?? []) as Summary[]);
   return (
-    <div className="mx-auto max-w-4xl space-y-8">
+    <div className="mx-auto max-w-5xl space-y-8">
       <Flash ok={sp.ok} />
+      <header>
+        <Greeting name={name} />
+        <p className="mt-2 font-display text-lg italic text-accent">{dueNow > 0 ? `${dueNow} thing${dueNow === 1 ? " is" : "s are"} waiting for you.` : "Everything is in its place."}</p>
+      </header>
       <form action="/library" role="search" className="relative">
         <Search size={18} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted" aria-hidden />
         <input name="q" className="field rounded-full py-3 pl-10 shadow-raised" placeholder="Find something you saved" aria-label="Search everything you saved" />
       </form>
+      {tagNames.length > 0 && (
+        <nav aria-label="Boards" className="-mt-2 flex flex-wrap gap-x-6 gap-y-1 font-display text-lg">
+          <Link href="/library" className="border-b-2 border-accent py-2 text-ink">All</Link>
+          {tagNames.map((n) => <Link key={n} href={`/library?tag=${encodeURIComponent(n)}`} className="border-b-2 border-transparent py-2 capitalize text-muted hover:text-ink">{n}</Link>)}
+        </nav>
+      )}
       <section aria-labelledby="save" className="mx-auto max-w-2xl"><h2 id="save" className="mb-3 text-section">Save something</h2><QuickSave /></section>
       {reminders.length > 0 && (
         <section aria-labelledby="rem">

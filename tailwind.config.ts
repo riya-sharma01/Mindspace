@@ -6,12 +6,12 @@ const config: Config = {
   theme: {
     extend: {
       colors: {
-        bg: v("bg"), surface: v("surface"), elevated: v("elevated"),
+        bg: v("bg"), tint: v("tint"), surface: v("surface"), elevated: v("elevated"),
         ink: v("text"), muted: v("muted"), line: v("border"),
         accent: v("accent"), "on-accent": v("on-accent"),
         success: v("success"), warning: v("warning"), danger: v("danger"),
       },
-      fontFamily: { sans: ["var(--font-inter)", "system-ui", "sans-serif"] },
+      fontFamily: { sans: ["var(--font-inter)", "system-ui", "sans-serif"], display: ["var(--font-fraunces)", "Georgia", "serif"] },
       fontSize: {
         page: ["1.75rem", { lineHeight: "2.25rem", fontWeight: "650", letterSpacing: "-0.02em" }],
         section: ["1.125rem", { lineHeight: "1.75rem", fontWeight: "600", letterSpacing: "-0.01em" }],
@@ -21,7 +21,7 @@ const config: Config = {
         label: ["0.8125rem", { lineHeight: "1rem", fontWeight: "500" }],
       },
       borderRadius: { ctl: "8px", panel: "12px" },
-      boxShadow: { raised: "0 1px 2px rgba(23,32,51,.06), 0 4px 12px rgba(23,32,51,.05)" },
+      boxShadow: { raised: "0 1px 2px rgba(60,40,20,.06), 0 8px 22px rgba(60,40,20,.08)" },
     },
   },
   plugins: [],

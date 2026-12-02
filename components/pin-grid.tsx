@@ -2,35 +2,46 @@ import Link from "next/link";
 import type { Summary } from "@/lib/types";
 import type { CardInfo } from "@/lib/thumbs";
 
-const EMOJI: Record<string, string> = { cooking: "🍳", tech: "💻", learning: "📚", fitness: "💪", fun: "🎬", shopping: "🛍️" };
-const KIND_EMOJI = { file: "📄", link: "🔗", snippet: "✂️", note: "📝", idea: "💡" } as const;
-const hue = (s: string) => { let h = 0; for (const c of s) h = (h * 31 + c.charCodeAt(0)) % 360; return h; };
+const PALS = [
+  { bg: "#DDE5CF", a: "#8FA67A", b: "#F1E3B5" }, { bg: "#F8D9C6", a: "#E8A184", b: "#FBEBD3" },
+  { bg: "#DAD3EE", a: "#9B8BCB", b: "#EBD9E6" }, { bg: "#D3D8EE", a: "#7C8CC0", b: "#F4E7C8" },
+];
+const KNOWN = ["cooking", "learning", "tech", "fitness"];
+const hash = (s: string) => { let h = 7; for (const c of s) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h; };
 const host = (u: string | null) => { try { return u ? new URL(u).hostname.replace(/^www\./, "") : ""; } catch { return ""; } };
+
+// Paper-cut-out cover, chosen from the item's id so it stays the same every time.
+function Cover({ id }: { id: string }) {
+  const n = hash(id), p = PALS[n % 4], v = Math.floor(n / 4) % 4, h = 112 + (n % 3) * 28;
+  return (
+    <div style={{ background: p.bg }}>
+      <svg viewBox="0 0 160 150" preserveAspectRatio="xMidYMid slice" style={{ height: h }} className="block w-full" aria-hidden="true">
+        {v === 0 && <><path d="M30 150V80a50 50 0 01100 0v70z" fill={p.a} /><circle cx="120" cy="34" r="16" fill={p.b} /></>}
+        {v === 1 && <><circle cx="62" cy="62" r="38" fill={p.a} /><circle cx="102" cy="86" r="28" fill={p.b} opacity=".9" /></>}
+        {v === 2 && <><circle cx="44" cy="40" r="16" fill={p.b} /><path d="M0 150V96c24-20 48-14 72 0s56 22 88-4v58z" fill={p.a} /></>}
+        {v === 3 && <><circle cx="116" cy="38" r="18" fill={p.b} /><path d="M80 150c-30-20-24-66 6-96 30 30 30 76-6 96z" fill={p.a} /><path d="M80 150V70" stroke={p.b} strokeWidth="3" /></>}
+      </svg>
+    </div>
+  );
+}
 
 export function PinGrid({ rows, info }: { rows: Summary[]; info: Map<string, CardInfo> }) {
   return (
     <ul className="columns-2 gap-3 sm:gap-4 md:columns-3 xl:columns-4">
       {rows.map((r) => {
-        const c = info.get(r.id), tags = c?.tags ?? [], h = hue(r.id);
-        const emoji = EMOJI[(tags[0] ?? "").toLowerCase()] ?? KIND_EMOJI[r.kind];
+        const c = info.get(r.id), tag = c?.tags[0];
         return (
           <li key={r.id} className="mb-3 break-inside-avoid sm:mb-4">
-            <Link href={`/library/${r.id}`} className="group block overflow-hidden rounded-2xl border border-line bg-surface transition hover:-translate-y-0.5 hover:shadow-raised">
+            <Link href={`/library/${r.id}`} className="group block overflow-hidden rounded-3xl bg-surface shadow-raised transition hover:-translate-y-0.5">
               {c?.thumb ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img src={c.thumb} alt="" loading="lazy" className="w-full bg-bg object-cover" />
-              ) : (
-                <div aria-hidden className="grid place-items-center text-4xl" style={{ height: 96 + (h % 3) * 32, background: `linear-gradient(135deg, hsl(${h} 85% 62% / .30), hsl(${(h + 55) % 360} 85% 62% / .12))` }}>{emoji}</div>
-              )}
-              <div className="space-y-1.5 p-3">
-                <p className="line-clamp-2 text-card">{r.title}</p>
+              ) : <Cover id={r.id} />}
+              <div className="space-y-1 p-4">
+                {tag && <p className="text-[10.5px] font-bold uppercase tracking-[0.1em] text-muted" style={KNOWN.includes(tag.toLowerCase()) ? { color: `var(--c-${tag.toLowerCase()})` } : undefined}>{tag}</p>}
+                <p className="line-clamp-3 font-display text-[17px] leading-snug">{r.title}</p>
                 {r.description && <p className="line-clamp-2 text-meta text-muted">{r.description}</p>}
-                <p className="text-meta text-muted">{host(r.source_url) || new Date(r.created_at).toLocaleDateString()}</p>
-                {tags.length > 0 && (
-                  <p className="flex flex-wrap gap-1 pt-0.5">
-                    {tags.slice(0, 3).map((t) => <span key={t} className="rounded-full bg-bg px-2 py-0.5 text-[11px] text-muted">{t}</span>)}
-                  </p>
-                )}
+                <p className="pt-1 text-[11px] text-muted">{host(r.source_url) || new Date(r.created_at).toLocaleDateString()}</p>
               </div>
             </Link>
           </li>

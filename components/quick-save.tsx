@@ -4,7 +4,7 @@ import { quickSave } from "@/lib/actions";
 
 const CATS = ["Cooking", "Tech", "Learning", "Fitness", "Fun", "Shopping"];
 const REMIND = [["none", "No reminder"], ["1h", "In 1 hour"], ["tonight", "Tonight"], ["tomorrow", "Tomorrow"], ["weekend", "Weekend"], ["custom", "Pick a time"]];
-const CHIP = "block cursor-pointer rounded-full border border-line bg-surface px-3.5 py-2 text-meta peer-checked:border-accent peer-checked:bg-accent peer-checked:text-on-accent peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-accent";
+const CHIP = "block cursor-pointer rounded-full border border-line bg-surface px-3.5 py-2 text-meta peer-checked:border-ink peer-checked:bg-ink peer-checked:text-bg peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-accent";
 
 function remindAt(kind: string, custom: string): string {
   const now = new Date(), d = new Date();
@@ -20,7 +20,7 @@ export function QuickSave({ defaultUrl = "", defaultNote = "" }: { defaultUrl?: 
   const [kind, setKind] = useState("none");
   const [custom, setCustom] = useState("");
   return (
-    <form action={quickSave} className="space-y-5 rounded-3xl border border-line bg-surface p-6 shadow-raised">
+    <form action={quickSave} className="space-y-5 rounded-3xl bg-surface p-6 shadow-raised">
       <input type="hidden" name="remind_at" value={remindAt(kind, custom)} />
       <label className="block text-label">Link
         <input name="url" defaultValue={defaultUrl} required inputMode="url" autoComplete="off" placeholder="Paste the reel, short or article link" className="field mt-1 text-base" />

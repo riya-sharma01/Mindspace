@@ -55,3 +55,9 @@ Resources, files and storage buckets (with RLS), inbox capture, library views, p
 
 ## Board view
 Saved and Home now show a Pinterest-style board: masonry cards with a thumbnail (YouTube links and your image files), or a colourful placeholder with a category emoji for sites that block previews (Instagram, TikTok). Switch to List in Saved if you prefer rows. No migration needed.
+
+## Design v5
+Warm ivory palette, Fraunces serif headings, terracotta accent, paper-cut-out covers, labelled sidebar (laptop) and floating bottom bar with a big plus (phone). Tokens live in `app/globals.css`; swap the variables to restyle everything. No migration.
+
+## Design v5.1
+Lavender, peach and sage palette with a violet gradient accent. Change the CSS variables at the top of `app/globals.css` to restyle the whole app.
