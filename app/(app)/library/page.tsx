@@ -1,16 +1,18 @@
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { ResourceList } from "@/components/resource-list";
+import { PinGrid } from "@/components/pin-grid";
+import { cardInfo } from "@/lib/thumbs";
 import { SUMMARY_COLS, STATUS_LABEL, STATUS_VALUES, KIND_LABEL, type Summary } from "@/lib/types";
 
 export const metadata = { title: "My Library" };
 const PAGE = 20;
 
-export default async function Library({ searchParams }: { searchParams: Promise<{ q?: string; status?: string; kind?: string; view?: string; page?: string }> }) {
+export default async function Library({ searchParams }: { searchParams: Promise<{ tag?: string; q?: string; status?: string; kind?: string; view?: string; page?: string }> }) {
   const sp = await searchParams;
   const supabase = await createClient();
   const page = Math.max(1, Number(sp.page) || 1);
-  const view = sp.view === "grid" ? "grid" : "list";
+  const view = sp.view === "list" ? "list" : "grid";
   let query = supabase.from("resources").select(SUMMARY_COLS, { count: "exact" }).neq("status", "deleted");
   const q = (sp.q ?? "").replace(/[%,()*\\]/g, " ").trim();
   if (q) {
@@ -25,11 +27,23 @@ export default async function Library({ searchParams }: { searchParams: Promise<
     if (ids.length) parts.push(`id.in.(${ids.join(",")})`);
     query = query.or(parts.join(","));
   }
+  if (sp.tag) {
+    const { data: tg } = await supabase.from("tags").select("id").eq("name", sp.tag.toLowerCase()).maybeSingle();
+    let tagged: string[] = [];
+    if (tg) {
+      const { data: rt } = await supabase.from("resource_tags").select("resource_id").eq("tag_id", (tg as { id: string }).id);
+      tagged = ((rt ?? []) as { resource_id: string }[]).map((x) => x.resource_id);
+    }
+    query = query.in("id", tagged.length ? tagged : ["00000000-0000-0000-0000-000000000000"]);
+  }
   if (sp.status && STATUS_VALUES.includes(sp.status)) query = query.eq("status", sp.status);
   if (sp.kind && sp.kind in KIND_LABEL) query = query.eq("kind", sp.kind);
   const { data, count } = await query.order("created_at", { ascending: false }).range((page - 1) * PAGE, page * PAGE - 1);
   const rows = (data ?? []) as Summary[];
   const total = count ?? 0;
+  const info = await cardInfo(supabase, rows);
+  const { data: tagData } = await supabase.from("tags").select("name").order("name").limit(40);
+  const tagNames = ((tagData ?? []) as { name: string }[]).map((t) => t.name);
   const link = (over: Record<string, string>) => {
     const p = new URLSearchParams({ ...(sp as Record<string, string>), ...over });
     return `/library?${p.toString()}`;
@@ -39,10 +53,19 @@ export default async function Library({ searchParams }: { searchParams: Promise<
       <div className="flex items-center justify-between">
         <h1 className="text-page">Saved</h1>
         <div className="flex gap-2 text-meta">
+          <Link className={view === "grid" ? "btn-primary" : "btn-quiet"} href={link({ view: "grid" })}>Board</Link>
           <Link className={view === "list" ? "btn-primary" : "btn-quiet"} href={link({ view: "list" })}>List</Link>
-          <Link className={view === "grid" ? "btn-primary" : "btn-quiet"} href={link({ view: "grid" })}>Grid</Link>
         </div>
       </div>
+      {tagNames.length > 0 && (
+        <nav aria-label="Browse by tag" className="flex flex-wrap gap-2">
+          {sp.tag && <Link href="/library" className="rounded-full border border-line bg-surface px-3.5 py-2 text-meta">Clear</Link>}
+          {tagNames.map((n) => (
+            <Link key={n} href={`/library?tag=${encodeURIComponent(n)}`}
+              className={`rounded-full border px-3.5 py-2 text-meta ${sp.tag?.toLowerCase() === n ? "border-accent bg-accent text-on-accent" : "border-line bg-surface hover:border-accent"}`}>{n}</Link>
+          ))}
+        </nav>
+      )}
       <form className="grid gap-3 sm:grid-cols-4" role="search">
         <input name="q" defaultValue={sp.q ?? ""} className="field sm:col-span-2" placeholder="Search notes, links, tags and titles" aria-label="Search library" />
         <select name="status" defaultValue={sp.status ?? ""} className="field" aria-label="Status"><option value="">Any status</option>{STATUS_VALUES.map((s) => <option key={s} value={s}>{STATUS_LABEL[s]}</option>)}</select>
@@ -52,7 +75,7 @@ export default async function Library({ searchParams }: { searchParams: Promise<
       </form>
       {rows.length === 0 ? (
         <p className="rounded-panel border border-dashed border-line bg-surface p-6 text-body text-muted">{q || sp.status || sp.kind ? "Nothing matches those filters." : "Your library is empty. Capture something in the Inbox to get started."}</p>
-      ) : <ResourceList rows={rows} view={view} />}
+      ) : view === "grid" ? <PinGrid rows={rows} info={info} /> : <ResourceList rows={rows} />}
       <div className="flex items-center justify-between text-meta text-muted">
         <span>{total} item{total === 1 ? "" : "s"}</span>
         <span className="flex gap-2">

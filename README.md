@@ -42,3 +42,16 @@ Resources, files and storage buckets (with RLS), inbox capture, library views, p
 - **Reminders while the app is open:** tap "Turn on reminder notifications" on Home. The app checks every minute.
 - **Reminders while the app is closed (web push):** needs `npx web-push generate-vapid-keys`, the VAPID and `SUPABASE_SERVICE_ROLE_KEY` / `CRON_SECRET` values in `.env.local`, a deployed HTTPS site, and a scheduler calling `GET /api/cron/reminders` every minute with header `Authorization: Bearer <CRON_SECRET>` (for example Supabase `pg_cron` + `pg_net`, or any cron service). The service-role key bypasses security: keep it server-side only, never in a `NEXT_PUBLIC_` variable.
 - Titles are fetched automatically for YouTube links only. Instagram and TikTok usually block this, so your note and category are what you will search by.
+
+## Phase 2c: review, archive, health, export
+- Run `supabase/migrations/0004_review.sql`.
+- Review: Forgotten treasures (14+ days unopened, with the reason shown; Open / Still useful / Archive / Not now) and duplicate-link detection. Nothing is changed automatically.
+- Digital health: plain counts (no score). Archive: restore or trash. Settings: "Download my data" (JSON records).
+- Still not built: knowledge graph, AI assistant, tasks/action center, teams and sharing, offline editing and conflict resolution, version history, semantic search, onboarding.
+
+## Phase 4a: connections
+- Run `supabase/migrations/0005_relationships.sql`. Each resource page now has a Connected section: manual connections plus suggestions that share a tag (the shared tag is shown as the reason; no connection is created automatically).
+- Not built yet: graph view, AI assistant, semantic search.
+
+## Board view
+Saved and Home now show a Pinterest-style board: masonry cards with a thumbnail (YouTube links and your image files), or a colourful placeholder with a category emoji for sites that block previews (Instagram, TikTok). Switch to List in Saved if you prefer rows. No migration needed.

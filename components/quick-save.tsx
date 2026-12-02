@@ -20,7 +20,7 @@ export function QuickSave({ defaultUrl = "", defaultNote = "" }: { defaultUrl?: 
   const [kind, setKind] = useState("none");
   const [custom, setCustom] = useState("");
   return (
-    <form action={quickSave} className="space-y-5 rounded-panel border border-line bg-surface p-5 shadow-raised">
+    <form action={quickSave} className="space-y-5 rounded-3xl border border-line bg-surface p-6 shadow-raised">
       <input type="hidden" name="remind_at" value={remindAt(kind, custom)} />
       <label className="block text-label">Link
         <input name="url" defaultValue={defaultUrl} required inputMode="url" autoComplete="off" placeholder="Paste the reel, short or article link" className="field mt-1 text-base" />

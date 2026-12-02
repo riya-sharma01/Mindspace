@@ -20,6 +20,11 @@ export default async function Settings() {
         </label>
         <button className="btn-primary" type="submit">Save changes</button>
       </form>
+      <section className="max-w-xl rounded-panel border border-line bg-surface p-6">
+        <h2 className="text-card">Your data</h2>
+        <p className="mt-1 text-meta text-muted">Download everything you have saved (records as JSON). Your data is yours.</p>
+        <a href="/api/export" className="btn-quiet mt-3" download>Download my data</a>
+      </section>
     </div>
   );
 }

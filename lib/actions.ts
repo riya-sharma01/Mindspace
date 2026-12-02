@@ -211,6 +211,7 @@ export async function quickSave(formData: FormData) {
   const raw = str(formData, "url"), note = str(formData, "note");
   const u = parseUrl(raw.match(/https?:\/\/\S+/)?.[0] ?? raw);
   if (!u) redirect(`/share?error=${enc("Paste a full link starting with http:// or https://.")}`);
+  const { data: dupe } = await supabase.from("resources").select("id").eq("source_url", u.toString()).neq("status", "deleted").limit(1);
   const when = new Date(str(formData, "remind_at"));
   const ms = when.getTime() - Date.now();
   const remind = !Number.isNaN(ms) && ms > -60_000 && ms < 366 * 86_400_000 ? when.toISOString() : null;
@@ -221,7 +222,7 @@ export async function quickSave(formData: FormData) {
   await setTags(supabase, user.id, data.id, [...formData.getAll("tags").map(String), str(formData, "more_tags")].join(","));
   await log(supabase, user.id, "resource.quick_saved", data.id);
   revalidatePath("/"); revalidatePath("/library");
-  redirect(`/?ok=${enc(remind ? "Saved. We'll remind you." : "Saved.")}`);
+  redirect(`/?ok=${enc((remind ? "Saved. We'll remind you." : "Saved.") + (dupe && dupe.length ? " You saved this link before; both copies are kept." : ""))}`);
 }
 
 export async function finishReminder(formData: FormData) {
@@ -254,4 +255,39 @@ export async function savePushSubscription(input: { endpoint: string; p256dh: st
   const { supabase, user } = await ctx();
   if (!input.endpoint.startsWith("https://")) return;
   await supabase.from("push_subscriptions").upsert({ owner_id: user.id, endpoint: input.endpoint, p256dh: input.p256dh, auth: input.auth }, { onConflict: "endpoint" });
+}
+
+// ---- Review ----
+export async function markStillUseful(formData: FormData) {
+  const { supabase } = await ctx();
+  const id = str(formData, "id");
+  if (isId(id)) await supabase.from("resources").update({ last_accessed_at: new Date().toISOString(), status: "useful" }).eq("id", id).neq("status", "deleted");
+  revalidatePath("/review"); revalidatePath("/");
+  redirect("/review");
+}
+
+export async function notNow(formData: FormData) {
+  const { supabase } = await ctx();
+  const id = str(formData, "id");
+  if (isId(id)) await supabase.from("resources").update({ dismissed_until: new Date(Date.now() + 30 * 86_400_000).toISOString() }).eq("id", id);
+  revalidatePath("/review"); revalidatePath("/");
+  redirect("/review");
+}
+
+// ---- Connections ----
+export async function connectResources(formData: FormData) {
+  const { supabase, user } = await ctx();
+  const from = str(formData, "from_id"), to = str(formData, "to_id");
+  if (isId(from) && isId(to) && from !== to) {
+    await supabase.from("resource_relationships").upsert({ owner_id: user.id, from_id: from, to_id: to }, { onConflict: "from_id,to_id", ignoreDuplicates: true });
+  }
+  revalidatePath(`/library/${from}`);
+  redirect(`/library/${from}?ok=${enc("Connected.")}`);
+}
+
+export async function disconnectResources(formData: FormData) {
+  const { supabase } = await ctx();
+  const id = str(formData, "id"), back = str(formData, "back");
+  if (isId(id)) await supabase.from("resource_relationships").delete().eq("id", id);
+  redirect(`/library/${isId(back) ? back : ""}?ok=${enc("Connection removed. Both items are untouched.")}`);
 }

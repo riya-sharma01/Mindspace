@@ -4,8 +4,10 @@ import { createClient } from "@/lib/supabase/server";
 import { finishReminder, snoozeReminder } from "@/lib/actions";
 import { QuickSave } from "@/components/quick-save";
 import { NotificationSetup } from "@/components/reminders";
-import { ResourceList } from "@/components/resource-list";
+import { PinGrid } from "@/components/pin-grid";
+import { cardInfo } from "@/lib/thumbs";
 import { Flash } from "@/components/flash";
+import { getForgotten } from "@/lib/forgotten";
 import { SUMMARY_COLS, type Summary } from "@/lib/types";
 
 type Rem = { id: string; title: string; remind_at: string };
@@ -14,18 +16,20 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ o
   const sp = await searchParams;
   const supabase = await createClient();
   const { data: r } = await supabase.from("resources").select("id,title,remind_at").not("remind_at", "is", null).neq("status", "deleted").order("remind_at").limit(8);
-  const { data: s } = await supabase.from("resources").select(SUMMARY_COLS).neq("status", "deleted").order("created_at", { ascending: false }).limit(6);
+  const { data: s } = await supabase.from("resources").select(SUMMARY_COLS).neq("status", "deleted").order("created_at", { ascending: false }).limit(8);
+  const { total: forgotten } = await getForgotten(supabase, 1);
   const reminders = (r ?? []) as Rem[];
   const recent = (s ?? []) as Summary[];
   const now = Date.now();
+  const info = await cardInfo(supabase, (s ?? []) as Summary[]);
   return (
-    <div className="mx-auto max-w-2xl space-y-8">
+    <div className="mx-auto max-w-4xl space-y-8">
       <Flash ok={sp.ok} />
       <form action="/library" role="search" className="relative">
         <Search size={18} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted" aria-hidden />
-        <input name="q" className="field pl-10" placeholder="Find something you saved" aria-label="Search everything you saved" />
+        <input name="q" className="field rounded-full py-3 pl-10 shadow-raised" placeholder="Find something you saved" aria-label="Search everything you saved" />
       </form>
-      <section aria-labelledby="save"><h2 id="save" className="mb-3 text-section">Save something</h2><QuickSave /></section>
+      <section aria-labelledby="save" className="mx-auto max-w-2xl"><h2 id="save" className="mb-3 text-section">Save something</h2><QuickSave /></section>
       {reminders.length > 0 && (
         <section aria-labelledby="rem">
           <h2 id="rem" className="mb-3 flex items-center gap-2 text-section"><Bell size={18} aria-hidden />Reminders</h2>
@@ -48,12 +52,22 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ o
           </ul>
         </section>
       )}
+      {forgotten > 0 && (
+        <Link href="/review" className="block rounded-panel border border-line bg-surface p-4 hover:border-accent">
+          <span className="text-card">{forgotten} saved thing{forgotten === 1 ? "" : "s"} you haven't opened in a while</span>
+          <span className="block text-meta text-muted">Take a quick look, keep what's useful, archive the rest.</span>
+        </Link>
+      )}
       <NotificationSetup />
       <section aria-labelledby="recent">
         <h2 id="recent" className="mb-3 text-section">Recently saved</h2>
         {recent.length === 0
-          ? <p className="rounded-panel border border-dashed border-line bg-surface p-6 text-body text-muted">Nothing saved yet. Paste a link above, pick a category and a reminder, and it will show up here.</p>
-          : <ResourceList rows={recent} />}
+          ? <ol className="space-y-3 rounded-panel border border-dashed border-line bg-surface p-6 text-body text-muted">
+            <li><span className="text-ink">1. Save.</span> Paste a link above, or share a reel or short straight to Mindspace from your phone.</li>
+            <li><span className="text-ink">2. Label.</span> Tap a category and add a short note to your future self.</li>
+            <li><span className="text-ink">3. Find.</span> Search, or tap a category in Saved. Pick a reminder and we'll nudge you.</li>
+          </ol>
+          : <PinGrid rows={recent} info={info} />}
       </section>
     </div>
   );

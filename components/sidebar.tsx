@@ -19,7 +19,7 @@ export function Sidebar() {
         </button>
       </div>
       <nav aria-label="Primary" className="flex-1 space-y-0.5 overflow-y-auto px-2 pb-4">
-        {NAV.map(({ href, label, icon: Icon }) => {
+        {NAV.filter((n) => !n.hidden).map(({ href, label, icon: Icon }) => {
           const on = active(path, href);
           return (
             <Link key={href} href={href} title={label} aria-current={on ? "page" : undefined}
