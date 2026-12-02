@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ItemLink } from "./item-link";
 import { File, Link2, StickyNote, Lightbulb, TextQuote } from "lucide-react";
 import { KIND_LABEL, STATUS_LABEL, IDEA_LABEL, type Kind, type Summary } from "@/lib/types";
 
@@ -13,7 +14,8 @@ export function ResourceList({ rows, view = "list" }: { rows: Summary[]; view?: 
         const Icon = ICON[r.kind];
         return (
           <li key={r.id} className={view === "grid" ? "rounded-panel border border-line bg-surface p-4" : "p-4"}>
-            <Link href={`/library/${r.id}`} className="flex items-start gap-3">
+            <div className="flex items-start justify-between gap-3">
+            <ItemLink id={r.id} url={r.source_url} className="flex min-w-0 items-start gap-3">
               <Icon size={18} className="mt-0.5 shrink-0 text-muted" aria-hidden />
               <span className="min-w-0">
                 <span className="block truncate text-card">{r.title}</span>
@@ -22,7 +24,9 @@ export function ResourceList({ rows, view = "list" }: { rows: Summary[]; view?: 
                 </span>
                 {r.description && <span className="mt-1 line-clamp-2 block text-meta text-muted">{r.description}</span>}
               </span>
-            </Link>
+            </ItemLink>
+            {r.source_url && <Link href={`/library/${r.id}`} className="shrink-0 text-meta text-accent underline">Details</Link>}
+            </div>
           </li>
         );
       })}

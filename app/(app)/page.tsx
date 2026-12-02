@@ -7,16 +7,17 @@ import { NotificationSetup } from "@/components/reminders";
 import { PinGrid } from "@/components/pin-grid";
 import { cardInfo } from "@/lib/thumbs";
 import { Flash } from "@/components/flash";
+import { ItemLink } from "@/components/item-link";
 import { Greeting } from "@/components/greeting";
 import { getForgotten } from "@/lib/forgotten";
 import { SUMMARY_COLS, type Summary } from "@/lib/types";
 
-type Rem = { id: string; title: string; remind_at: string };
+type Rem = { id: string; title: string; remind_at: string; source_url: string | null };
 
 export default async function Home({ searchParams }: { searchParams: Promise<{ ok?: string }> }) {
   const sp = await searchParams;
   const supabase = await createClient();
-  const { data: r } = await supabase.from("resources").select("id,title,remind_at").not("remind_at", "is", null).neq("status", "deleted").order("remind_at").limit(8);
+  const { data: r } = await supabase.from("resources").select("id,title,remind_at,source_url").not("remind_at", "is", null).neq("status", "deleted").order("remind_at").limit(8);
   const { data: s } = await supabase.from("resources").select(SUMMARY_COLS).neq("status", "deleted").order("created_at", { ascending: false }).limit(8);
   const { total: forgotten } = await getForgotten(supabase, 1);
   const reminders = (r ?? []) as Rem[];
@@ -54,10 +55,10 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ o
               const due = new Date(x.remind_at).getTime() <= now;
               return (
                 <li key={x.id} className="flex flex-wrap items-center justify-between gap-3 p-4">
-                  <Link href={`/library/${x.id}`} className="min-w-0">
+                  <ItemLink id={x.id} url={x.source_url} className="min-w-0">
                     <span className="block truncate text-card">{x.title}</span>
                     <span className={`text-meta ${due ? "font-medium text-warning" : "text-muted"}`}>{due ? "Due now" : new Date(x.remind_at).toLocaleString([], { weekday: "short", hour: "numeric", minute: "2-digit" })}</span>
-                  </Link>
+                  </ItemLink>
                   <div className="flex gap-2">
                     <form action={snoozeReminder}><input type="hidden" name="id" value={x.id} /><button className="btn-quiet" type="submit">Snooze 1h</button></form>
                     <form action={finishReminder}><input type="hidden" name="id" value={x.id} /><button className="btn-quiet" type="submit">Done</button></form>

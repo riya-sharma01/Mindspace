@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { MoreHorizontal } from "lucide-react";
+import { ItemLink } from "@/components/item-link";
 import type { Summary } from "@/lib/types";
 import type { CardInfo } from "@/lib/thumbs";
 
@@ -32,7 +34,8 @@ export function PinGrid({ rows, info }: { rows: Summary[]; info: Map<string, Car
         const c = info.get(r.id), tag = c?.tags[0];
         return (
           <li key={r.id} className="mb-3 break-inside-avoid sm:mb-4">
-            <Link href={`/library/${r.id}`} className="group block overflow-hidden rounded-3xl bg-surface shadow-raised transition hover:-translate-y-0.5">
+            <div className="group relative overflow-hidden rounded-3xl bg-surface shadow-raised transition hover:-translate-y-0.5">
+              <ItemLink id={r.id} url={r.source_url} className="block">
               {c?.thumb ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img src={c.thumb} alt="" loading="lazy" className="w-full bg-bg object-cover" />
@@ -43,7 +46,11 @@ export function PinGrid({ rows, info }: { rows: Summary[]; info: Map<string, Car
                 {r.description && <p className="line-clamp-2 text-meta text-muted">{r.description}</p>}
                 <p className="pt-1 text-[11px] text-muted">{host(r.source_url) || new Date(r.created_at).toLocaleDateString()}</p>
               </div>
-            </Link>
+              </ItemLink>
+              {r.source_url && (
+                <Link href={`/library/${r.id}`} aria-label={`Details for ${r.title}`} className="absolute right-2 top-2 grid h-11 w-11 place-items-center rounded-full bg-surface/90 text-ink shadow-raised"><MoreHorizontal size={18} /></Link>
+              )}
+            </div>
           </li>
         );
       })}

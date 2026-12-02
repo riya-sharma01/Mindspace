@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { getForgotten, daysAgo, FORGOTTEN_DAYS } from "@/lib/forgotten";
+import { ItemLink } from "@/components/item-link";
 import { markStillUseful, notNow, setStatus } from "@/lib/actions";
 
 export const metadata = { title: "Review" };
@@ -28,10 +29,11 @@ export default async function Review() {
           <ul className="space-y-3">
             {rows.map((r) => (
               <li key={r.id} className="rounded-panel border border-line bg-surface p-4">
-                <Link href={`/library/${r.id}`} className="block text-card hover:text-accent">{r.title}</Link>
+                <ItemLink id={r.id} url={r.source_url} className="block text-card hover:text-accent">{r.title}</ItemLink>
                 <p className="mt-0.5 text-meta text-muted">Why you're seeing this: saved {daysAgo(r.created_at)} days ago{r.last_accessed_at ? `, last opened ${daysAgo(r.last_accessed_at)} days ago` : " and never opened"}.</p>
                 <div className="mt-3 flex flex-wrap gap-2">
-                  <Link href={`/library/${r.id}`} className="btn-primary">Open</Link>
+                  <ItemLink id={r.id} url={r.source_url} className="btn-primary">Open</ItemLink>
+                  {r.source_url && <Link href={`/library/${r.id}`} className="btn-quiet">Details</Link>}
                   <form action={markStillUseful}><input type="hidden" name="id" value={r.id} /><button className="btn-quiet" type="submit">Still useful</button></form>
                   <form action={setStatus}><input type="hidden" name="id" value={r.id} /><input type="hidden" name="status" value="archived" /><input type="hidden" name="back" value="/review" /><button className="btn-quiet" type="submit">Archive</button></form>
                   <form action={notNow}><input type="hidden" name="id" value={r.id} /><button className="btn-quiet" type="submit">Not now</button></form>
