@@ -17,7 +17,8 @@ function remindAt(kind: string, custom: string): string {
   return "";
 }
 
-export function QuickSave({ defaultUrl = "", defaultNote = "" }: { defaultUrl?: string; defaultNote?: string }) {
+export function QuickSave({ defaultUrl = "", defaultNote = "", compact = false }: { defaultUrl?: string; defaultNote?: string; compact?: boolean }) {
+  const chipCls = compact ? CHIP.replace("px-3.5 py-2", "px-3 py-1.5") : CHIP;
   const [kind, setKind] = useState("none");
   const [custom, setCustom] = useState("");
   const [msg, setMsg] = useState("");
@@ -37,7 +38,7 @@ export function QuickSave({ defaultUrl = "", defaultNote = "" }: { defaultUrl?: 
     } catch { setMsg("Could not save on this phone. Try again when you're online."); }
   }
   return (
-    <form action={quickSave} onSubmit={offlineSubmit} className="space-y-5 rounded-3xl bg-surface p-4 shadow-raised sm:p-5">
+    <form action={quickSave} onSubmit={offlineSubmit} className={compact ? "space-y-3 rounded-3xl bg-surface p-3.5 shadow-raised" : "space-y-5 rounded-3xl bg-surface p-4 shadow-raised sm:p-5"}>
       <input type="hidden" name="remind_at" value={remindAt(kind, custom)} />
       <label className="block text-label">Link
         <input name="url" defaultValue={defaultUrl} required inputMode="url" autoComplete="off" placeholder="Paste the reel, short or article link" className="field mt-1 text-base" />
@@ -48,15 +49,15 @@ export function QuickSave({ defaultUrl = "", defaultNote = "" }: { defaultUrl?: 
       <fieldset>
         <legend className="mb-2 text-label">Category</legend>
         <div className="flex flex-wrap gap-2">
-          {CATS.map((c) => (<label key={c}><input type="checkbox" name="tags" value={c} className="peer sr-only" /><span className={CHIP}>{c}</span></label>))}
+          {CATS.map((c) => (<label key={c}><input type="checkbox" name="tags" value={c} className="peer sr-only" /><span className={chipCls}>{c}</span></label>))}
         </div>
-        <input name="more_tags" placeholder="Other tags, separated by commas" className="field mt-2" aria-label="Other tags" />
+        {!compact && <input name="more_tags" placeholder="Other tags, separated by commas" className="field mt-2" aria-label="Other tags" />}
       </fieldset>
       <fieldset>
         <legend className="mb-2 text-label">Remind me</legend>
         <div className="flex flex-wrap gap-2">
           {REMIND.map(([k, l]) => (
-            <label key={k}><input type="radio" name="remind_kind" value={k} checked={kind === k} onChange={() => setKind(k)} className="peer sr-only" /><span className={CHIP}>{l}</span></label>
+            <label key={k}><input type="radio" name="remind_kind" value={k} checked={kind === k} onChange={() => setKind(k)} className="peer sr-only" /><span className={chipCls}>{l}</span></label>
           ))}
         </div>
         {kind === "custom" && <input type="datetime-local" value={custom} onChange={(e) => setCustom(e.target.value)} className="field mt-2 w-auto" aria-label="Reminder time" required />}

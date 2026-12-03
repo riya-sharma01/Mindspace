@@ -26,7 +26,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             <form action={signOut}><button className="btn-quiet" type="submit"><LogOut size={16} />Sign out</button></form>
           </div>
         </header>
-        <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 pb-32 md:px-8 md:pb-10">{children}</main>
+        <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 pb-24 md:px-8 md:pb-10">{children}</main>
       </div>
       <ReminderWatcher />
       <OfflineSync />

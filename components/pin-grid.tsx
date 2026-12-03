@@ -13,8 +13,8 @@ const hash = (s: string) => { let h = 7; for (const c of s) h = (h * 31 + c.char
 const host = (u: string | null) => { try { return u ? new URL(u).hostname.replace(/^www\./, "") : ""; } catch { return ""; } };
 
 // Paper-cut-out cover, chosen from the item's id so it stays the same every time.
-function Cover({ id }: { id: string }) {
-  const n = hash(id), p = PALS[n % 4], v = Math.floor(n / 4) % 4, h = 88 + (n % 3) * 22;
+function Cover({ id, height }: { id: string; height?: number }) {
+  const n = hash(id), p = PALS[n % 4], v = Math.floor(n / 4) % 4, h = height ?? 88 + (n % 3) * 22;
   return (
     <div style={{ background: p.bg }}>
       <svg viewBox="0 0 160 150" preserveAspectRatio="xMidYMid slice" style={{ height: h }} className="block w-full" aria-hidden="true">
@@ -27,28 +27,29 @@ function Cover({ id }: { id: string }) {
   );
 }
 
-export function PinGrid({ rows, info }: { rows: Summary[]; info: Map<string, CardInfo> }) {
+// compact: a fixed grid that fits on one screen (used on Home). Otherwise a masonry board.
+export function PinGrid({ rows, info, compact = false }: { rows: Summary[]; info: Map<string, CardInfo>; compact?: boolean }) {
   return (
-    <ul className="columns-2 gap-3 sm:columns-3 sm:gap-4 lg:columns-4 xl:columns-5">
-      {rows.map((r) => {
+    <ul className={compact ? "grid grid-cols-2 gap-3 md:grid-cols-4" : "columns-2 gap-3 sm:columns-3 sm:gap-4 lg:columns-4 xl:columns-5"}>
+      {rows.map((r, i) => {
         const c = info.get(r.id), tag = c?.tags[0];
         return (
-          <li key={r.id} className="mb-3 break-inside-avoid sm:mb-4">
-            <div className="group relative overflow-hidden rounded-3xl bg-surface shadow-raised transition hover:-translate-y-0.5">
+          <li key={r.id} className={compact ? `min-w-0 ${i >= 4 ? "hidden md:block" : ""}` : "mb-3 break-inside-avoid sm:mb-4"}>
+            <div className="group relative overflow-hidden rounded-2xl bg-surface shadow-raised transition hover:-translate-y-0.5">
               <ItemLink id={r.id} url={r.source_url} className="block">
-              {c?.thumb ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={c.thumb} alt="" loading="lazy" className="w-full bg-bg object-cover" />
-              ) : <Cover id={r.id} />}
-              <div className="space-y-1 p-3.5">
-                {tag && <p className="text-[10.5px] font-bold uppercase tracking-[0.1em] text-muted" style={KNOWN.includes(tag.toLowerCase()) ? { color: `var(--c-${tag.toLowerCase()})` } : undefined}>{tag}</p>}
-                <p className="line-clamp-3 font-display text-[15px] leading-snug">{r.title}</p>
-                {r.description && <p className="line-clamp-2 text-meta text-muted">{r.description}</p>}
-                <p className="pt-1 text-[11px] text-muted">{host(r.source_url) || new Date(r.created_at).toLocaleDateString()}</p>
-              </div>
+                {c?.thumb ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={c.thumb} alt="" loading="lazy" className={`w-full bg-bg object-cover ${compact ? "h-16" : ""}`} />
+                ) : <Cover id={r.id} height={compact ? 64 : undefined} />}
+                <div className={compact ? "space-y-0.5 p-2.5" : "space-y-1 p-3.5"}>
+                  {tag && <p className="text-[10px] font-bold uppercase tracking-[0.1em] text-muted" style={KNOWN.includes(tag.toLowerCase()) ? { color: `var(--c-${tag.toLowerCase()})` } : undefined}>{tag}</p>}
+                  <p className={`font-display leading-snug ${compact ? "line-clamp-2 text-[13px]" : "line-clamp-3 text-[15px]"}`}>{r.title}</p>
+                  {!compact && r.description && <p className="line-clamp-2 text-meta text-muted">{r.description}</p>}
+                  {!compact && <p className="pt-1 text-[11px] text-muted">{host(r.source_url) || new Date(r.created_at).toLocaleDateString()}</p>}
+                </div>
               </ItemLink>
               {r.source_url && (
-                <Link href={`/library/${r.id}`} aria-label={`Details for ${r.title}`} className="absolute right-2 top-2 grid h-11 w-11 place-items-center rounded-full bg-surface/90 text-ink shadow-raised"><MoreHorizontal size={18} /></Link>
+                <Link href={`/library/${r.id}`} aria-label={`Details for ${r.title}`} className={`absolute right-1.5 top-1.5 grid place-items-center rounded-full bg-surface/90 text-ink shadow-raised ${compact ? "h-8 w-8" : "h-11 w-11"}`}><MoreHorizontal size={compact ? 15 : 18} /></Link>
               )}
             </div>
           </li>

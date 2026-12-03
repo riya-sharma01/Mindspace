@@ -1,5 +1,6 @@
 import { createClient } from "@/lib/supabase/server";
 import { saveSettings } from "./actions";
+import { NotificationSetup } from "@/components/reminders";
 
 export const metadata = { title: "Settings" };
 
@@ -20,6 +21,10 @@ export default async function Settings() {
         </label>
         <button className="btn-primary" type="submit">Save changes</button>
       </form>
+      <section className="max-w-xl rounded-panel border border-line bg-surface p-6">
+        <h2 className="text-card">Reminder notifications</h2>
+        <div className="mt-2"><NotificationSetup /></div>
+      </section>
       <section className="max-w-xl rounded-panel border border-line bg-surface p-6">
         <h2 className="text-card">Your data</h2>
         <p className="mt-1 text-meta text-muted">Download everything you have saved (records as JSON). Your data is yours.</p>
