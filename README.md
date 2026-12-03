@@ -61,3 +61,9 @@ Warm ivory palette, Fraunces serif headings, terracotta accent, paper-cut-out co
 
 ## Design v5.1
 Lavender, peach and sage palette with a violet gradient accent. Change the CSS variables at the top of `app/globals.css` to restyle the whole app.
+
+## Speed
+`vercel.json` runs the server in Singapore (`sin1`) to sit next to a Supabase project in Asia-Pacific. If your Supabase region is Mumbai use `bom1`; check it in Supabase > Project Settings > General. Pages now run their database queries in parallel and share one sign-in check per request.
+
+## Offline saving
+With no connection, saves (links, note, tags, reminder) are stored in the phone's IndexedDB and sent to your account automatically when you are back online; a pill at the top shows what is waiting. Sharing a reel while offline opens a small save form (`public/offline.html`). Not yet offline: viewing your board, searching, files and editing. Reminder notifications still need a connection.

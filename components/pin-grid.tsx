@@ -14,7 +14,7 @@ const host = (u: string | null) => { try { return u ? new URL(u).hostname.replac
 
 // Paper-cut-out cover, chosen from the item's id so it stays the same every time.
 function Cover({ id }: { id: string }) {
-  const n = hash(id), p = PALS[n % 4], v = Math.floor(n / 4) % 4, h = 112 + (n % 3) * 28;
+  const n = hash(id), p = PALS[n % 4], v = Math.floor(n / 4) % 4, h = 88 + (n % 3) * 22;
   return (
     <div style={{ background: p.bg }}>
       <svg viewBox="0 0 160 150" preserveAspectRatio="xMidYMid slice" style={{ height: h }} className="block w-full" aria-hidden="true">
@@ -29,7 +29,7 @@ function Cover({ id }: { id: string }) {
 
 export function PinGrid({ rows, info }: { rows: Summary[]; info: Map<string, CardInfo> }) {
   return (
-    <ul className="columns-2 gap-3 sm:gap-4 md:columns-3 xl:columns-4">
+    <ul className="columns-2 gap-3 sm:columns-3 sm:gap-4 lg:columns-4 xl:columns-5">
       {rows.map((r) => {
         const c = info.get(r.id), tag = c?.tags[0];
         return (
@@ -40,9 +40,9 @@ export function PinGrid({ rows, info }: { rows: Summary[]; info: Map<string, Car
                 // eslint-disable-next-line @next/next/no-img-element
                 <img src={c.thumb} alt="" loading="lazy" className="w-full bg-bg object-cover" />
               ) : <Cover id={r.id} />}
-              <div className="space-y-1 p-4">
+              <div className="space-y-1 p-3.5">
                 {tag && <p className="text-[10.5px] font-bold uppercase tracking-[0.1em] text-muted" style={KNOWN.includes(tag.toLowerCase()) ? { color: `var(--c-${tag.toLowerCase()})` } : undefined}>{tag}</p>}
-                <p className="line-clamp-3 font-display text-[17px] leading-snug">{r.title}</p>
+                <p className="line-clamp-3 font-display text-[15px] leading-snug">{r.title}</p>
                 {r.description && <p className="line-clamp-2 text-meta text-muted">{r.description}</p>}
                 <p className="pt-1 text-[11px] text-muted">{host(r.source_url) || new Date(r.created_at).toLocaleDateString()}</p>
               </div>

@@ -1,15 +1,9 @@
-// Service worker: app-shell caching, offline page, and push notifications for reminders.
-// It does NOT cache authenticated pages or data; offline data sync is not built.
-const VERSION = "ms-v2";
-self.addEventListener("install", (e) => { e.waitUntil(caches.open(VERSION).then((c) => c.addAll(["/offline.html", "/icon.svg"]))); });
+// Service worker: offline save page + push notifications. It does not cache app code or data.
+const VERSION = "ms-v4";
+self.addEventListener("install", (e) => { self.skipWaiting(); e.waitUntil(caches.open(VERSION).then((c) => c.addAll(["/offline.html", "/icon.svg"]))); });
 self.addEventListener("activate", (e) => { e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== VERSION).map((k) => caches.delete(k)))).then(() => self.clients.claim())); });
-self.addEventListener("message", (e) => { if (e.data === "SKIP_WAITING") self.skipWaiting(); });
 self.addEventListener("fetch", (e) => {
-  const r = e.request;
-  if (r.mode === "navigate") e.respondWith(fetch(r).catch(() => caches.match("/offline.html")));
-  else if (r.method === "GET" && new URL(r.url).pathname.startsWith("/_next/static/")) {
-    e.respondWith(caches.open(VERSION).then(async (c) => (await c.match(r)) || fetch(r).then((res) => { c.put(r, res.clone()); return res; })));
-  }
+  if (e.request.mode === "navigate") e.respondWith(fetch(e.request).catch(() => caches.match("/offline.html")));
 });
 self.addEventListener("push", (e) => {
   let d = {};

@@ -4,5 +4,5 @@ import { useEffect, useState } from "react";
 export function Greeting({ name }: { name: string }) {
   const [g, setG] = useState("Hello");
   useEffect(() => { const h = new Date().getHours(); setG(h < 5 ? "Good night" : h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening"); }, []);
-  return <h1 className="font-display text-4xl leading-tight tracking-tight md:text-5xl">{g}, <span className="capitalize">{name}</span>.</h1>;
+  return <h1 className="font-display text-3xl leading-tight tracking-tight md:text-4xl">{g}, <span className="capitalize">{name}</span>.</h1>;
 }

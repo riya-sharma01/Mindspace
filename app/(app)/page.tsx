@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Search, Bell } from "lucide-react";
-import { createClient } from "@/lib/supabase/server";
+import { getAuth } from "@/lib/supabase/server";
 import { finishReminder, snoozeReminder } from "@/lib/actions";
 import { QuickSave } from "@/components/quick-save";
 import { NotificationSetup } from "@/components/reminders";
@@ -16,19 +16,21 @@ type Rem = { id: string; title: string; remind_at: string; source_url: string | 
 
 export default async function Home({ searchParams }: { searchParams: Promise<{ ok?: string }> }) {
   const sp = await searchParams;
-  const supabase = await createClient();
-  const { data: r } = await supabase.from("resources").select("id,title,remind_at,source_url").not("remind_at", "is", null).neq("status", "deleted").order("remind_at").limit(8);
-  const { data: s } = await supabase.from("resources").select(SUMMARY_COLS).neq("status", "deleted").order("created_at", { ascending: false }).limit(8);
-  const { total: forgotten } = await getForgotten(supabase, 1);
+  const { supabase, user } = await getAuth();
+  const [{ data: r }, { data: s }, forgottenRes, { data: tg }] = await Promise.all([
+    supabase.from("resources").select("id,title,remind_at,source_url").not("remind_at", "is", null).neq("status", "deleted").order("remind_at").limit(8),
+    supabase.from("resources").select(SUMMARY_COLS).neq("status", "deleted").order("created_at", { ascending: false }).limit(8),
+    getForgotten(supabase, 1),
+    supabase.from("tags").select("name").order("name").limit(8),
+  ]);
+  const forgotten = forgottenRes.total;
   const reminders = (r ?? []) as Rem[];
-  const { data: { user } } = await supabase.auth.getUser();
   const name = user?.email?.split("@")[0] ?? "there";
-  const dueNow = reminders.filter((x) => new Date(x.remind_at).getTime() <= Date.now()).length;
-  const { data: tg } = await supabase.from("tags").select("name").order("name").limit(8);
+  const now = Date.now();
+  const dueNow = reminders.filter((x) => new Date(x.remind_at).getTime() <= now).length;
   const tagNames = ((tg ?? []) as { name: string }[]).map((t) => t.name);
   const recent = (s ?? []) as Summary[];
-  const now = Date.now();
-  const info = await cardInfo(supabase, (s ?? []) as Summary[]);
+  const info = await cardInfo(supabase, recent);
   return (
     <div className="mx-auto max-w-5xl space-y-8">
       <Flash ok={sp.ok} />

@@ -38,11 +38,13 @@ export default async function Library({ searchParams }: { searchParams: Promise<
   }
   if (sp.status && STATUS_VALUES.includes(sp.status)) query = query.eq("status", sp.status);
   if (sp.kind && sp.kind in KIND_LABEL) query = query.eq("kind", sp.kind);
-  const { data, count } = await query.order("created_at", { ascending: false }).range((page - 1) * PAGE, page * PAGE - 1);
+  const [{ data, count }, { data: tagData }] = await Promise.all([
+    query.order("created_at", { ascending: false }).range((page - 1) * PAGE, page * PAGE - 1),
+    supabase.from("tags").select("name").order("name").limit(40),
+  ]);
   const rows = (data ?? []) as Summary[];
   const total = count ?? 0;
   const info = await cardInfo(supabase, rows);
-  const { data: tagData } = await supabase.from("tags").select("name").order("name").limit(40);
   const tagNames = ((tagData ?? []) as { name: string }[]).map((t) => t.name);
   const link = (over: Record<string, string>) => {
     const p = new URLSearchParams({ ...(sp as Record<string, string>), ...over });

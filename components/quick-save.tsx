@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import { quickSave } from "@/lib/actions";
+import { enqueue } from "@/lib/offline-queue";
 
 const CATS = ["Cooking", "Tech", "Learning", "Fitness", "Fun", "Shopping"];
 const REMIND = [["none", "No reminder"], ["1h", "In 1 hour"], ["tonight", "Tonight"], ["tomorrow", "Tomorrow"], ["weekend", "Weekend"], ["custom", "Pick a time"]];
@@ -19,8 +20,24 @@ function remindAt(kind: string, custom: string): string {
 export function QuickSave({ defaultUrl = "", defaultNote = "" }: { defaultUrl?: string; defaultNote?: string }) {
   const [kind, setKind] = useState("none");
   const [custom, setCustom] = useState("");
+  const [msg, setMsg] = useState("");
+  // With no connection, keep the save on this phone and sync it later.
+  async function offlineSubmit(e: React.FormEvent<HTMLFormElement>) {
+    if (navigator.onLine) return;
+    e.preventDefault();
+    const form = e.currentTarget, f = new FormData(form), raw = String(f.get("url") ?? "");
+    const url = raw.match(/https?:\/\/\S+/)?.[0] ?? raw.trim();
+    if (!/^https?:\/\//.test(url)) { setMsg("Paste a full link starting with http:// or https://."); return; }
+    try {
+      await enqueue({ url, note: String(f.get("note") ?? "").trim(), remind_at: String(f.get("remind_at") ?? ""), queued_at: new Date().toISOString(),
+        tags: [...f.getAll("tags").map(String), ...String(f.get("more_tags") ?? "").split(",")].map((s) => s.trim()).filter(Boolean) });
+      window.dispatchEvent(new Event("ms-queue-changed"));
+      setMsg("Saved on this phone. It will sync when you're back online.");
+      form.reset(); setKind("none");
+    } catch { setMsg("Could not save on this phone. Try again when you're online."); }
+  }
   return (
-    <form action={quickSave} className="space-y-5 rounded-3xl bg-surface p-6 shadow-raised">
+    <form action={quickSave} onSubmit={offlineSubmit} className="space-y-5 rounded-3xl bg-surface p-4 shadow-raised sm:p-5">
       <input type="hidden" name="remind_at" value={remindAt(kind, custom)} />
       <label className="block text-label">Link
         <input name="url" defaultValue={defaultUrl} required inputMode="url" autoComplete="off" placeholder="Paste the reel, short or article link" className="field mt-1 text-base" />
@@ -45,6 +62,7 @@ export function QuickSave({ defaultUrl = "", defaultNote = "" }: { defaultUrl?: 
         {kind === "custom" && <input type="datetime-local" value={custom} onChange={(e) => setCustom(e.target.value)} className="field mt-2 w-auto" aria-label="Reminder time" required />}
       </fieldset>
       <button className="btn-primary w-full sm:w-auto" type="submit">Save</button>
+      {msg && <p role="status" className="text-meta text-muted">{msg}</p>}
     </form>
   );
 }

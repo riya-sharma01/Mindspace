@@ -8,7 +8,7 @@ const active = (path: string, href: string) => (href === "/" ? path === "/" : pa
 export function Sidebar() {
   const path = usePathname();
   return (
-    <aside className="hidden w-60 shrink-0 flex-col border-r border-line bg-bg md:flex">
+    <aside className="hidden w-56 shrink-0 flex-col border-r border-line bg-bg md:flex">
       <div className="px-7 pb-5 pt-8"><span className="font-display text-2xl italic">mindspace</span></div>
       <nav aria-label="Primary" className="space-y-1 px-3">
         {NAV.filter((n) => !n.hidden).map(({ href, label, icon: Icon }) => {

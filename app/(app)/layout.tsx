@@ -1,20 +1,20 @@
 import { redirect } from "next/navigation";
 import { LogOut } from "lucide-react";
-import { createClient } from "@/lib/supabase/server";
+import { getAuth } from "@/lib/supabase/server";
 import { signOut } from "@/app/auth/actions";
 import { Sidebar } from "@/components/sidebar";
 import { BottomNav } from "@/components/bottom-nav";
 import { ThemeToggle } from "@/components/theme";
 import { ReminderWatcher } from "@/components/reminders";
+import { OfflineSync } from "@/components/offline-sync";
 import Link from "next/link";
 import { Plus } from "lucide-react";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
-  const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
+  const { user } = await getAuth();
   if (!user) redirect("/login");
   return (
-    <div className="flex min-h-dvh">
+    <div className="flex min-h-dvh w-full max-w-[100vw] overflow-x-hidden">
       <Sidebar />
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="flex h-14 items-center justify-between bg-bg px-4 pt-[env(safe-area-inset-top)] md:px-8">
@@ -29,6 +29,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 pb-32 md:px-8 md:pb-10">{children}</main>
       </div>
       <ReminderWatcher />
+      <OfflineSync />
       <BottomNav />
     </div>
   );

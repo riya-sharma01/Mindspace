@@ -206,23 +206,38 @@ async function youtubeTitle(u: URL): Promise<string | null> {
   } catch { return null; }
 }
 
-export async function quickSave(formData: FormData) {
-  const { supabase, user } = await ctx();
-  const raw = str(formData, "url"), note = str(formData, "note");
-  const u = parseUrl(raw.match(/https?:\/\/\S+/)?.[0] ?? raw);
-  if (!u) redirect(`/share?error=${enc("Paste a full link starting with http:// or https://.")}`);
+async function saveCore(supabase: Sb, uid: string, input: { url: string; note: string; tags: string[]; remind_at: string }):
+  Promise<{ ok: boolean; retry?: boolean; error?: string; remind?: boolean; dupe?: boolean }> {
+  const u = parseUrl(input.url.match(/https?:\/\/\S+/)?.[0] ?? input.url);
+  if (!u) return { ok: false, retry: false, error: "Paste a full link starting with http:// or https://." };
   const { data: dupe } = await supabase.from("resources").select("id").eq("source_url", u.toString()).neq("status", "deleted").limit(1);
-  const when = new Date(str(formData, "remind_at"));
+  const when = new Date(input.remind_at);
   const ms = when.getTime() - Date.now();
   const remind = !Number.isNaN(ms) && ms > -60_000 && ms < 366 * 86_400_000 ? when.toISOString() : null;
-  const title = ((await youtubeTitle(u)) ?? (note ? note.slice(0, 80) : u.hostname.replace(/^www\./, ""))).slice(0, 300);
+  const title = ((await youtubeTitle(u)) ?? (input.note ? input.note.slice(0, 80) : u.hostname.replace(/^www\./, ""))).slice(0, 300);
   const { data, error } = await supabase.from("resources").insert({
-    owner_id: user.id, kind: "link", title, source_url: u.toString(), description: opt(note), status: "active", remind_at: remind }).select("id").single();
-  if (error || !data) redirect(`/share?error=${enc("Could not save that. Try again.")}`);
-  await setTags(supabase, user.id, data.id, [...formData.getAll("tags").map(String), str(formData, "more_tags")].join(","));
-  await log(supabase, user.id, "resource.quick_saved", data.id);
+    owner_id: uid, kind: "link", title, source_url: u.toString(), description: opt(input.note), status: "active", remind_at: remind }).select("id").single();
+  if (error || !data) return { ok: false, retry: true, error: "Could not save that. Try again." };
+  await setTags(supabase, uid, data.id, input.tags.join(","));
+  await log(supabase, uid, "resource.quick_saved", data.id);
+  return { ok: true, remind: !!remind, dupe: !!(dupe && dupe.length) };
+}
+
+export async function quickSave(formData: FormData) {
+  const { supabase, user } = await ctx();
+  const r = await saveCore(supabase, user.id, { url: str(formData, "url"), note: str(formData, "note"),
+    tags: [...formData.getAll("tags").map(String), str(formData, "more_tags")], remind_at: str(formData, "remind_at") });
+  if (!r.ok) redirect(`/share?error=${enc(r.error ?? "Could not save that. Try again.")}`);
   revalidatePath("/"); revalidatePath("/library");
-  redirect(`/?ok=${enc((remind ? "Saved. We'll remind you." : "Saved.") + (dupe && dupe.length ? " You saved this link before; both copies are kept." : ""))}`);
+  redirect(`/?ok=${enc((r.remind ? "Saved. We'll remind you." : "Saved.") + (r.dupe ? " You saved this link before; both copies are kept." : ""))}`);
+}
+
+// Used when saves made offline are synced from the phone.
+export async function saveQueued(input: { url: string; note: string; tags: string[]; remind_at: string }): Promise<{ ok: boolean; retry?: boolean }> {
+  const { supabase, user } = await ctx();
+  const r = await saveCore(supabase, user.id, { ...input, tags: input.tags.slice(0, 20) });
+  if (r.ok) { revalidatePath("/"); revalidatePath("/library"); }
+  return { ok: r.ok, retry: r.retry };
 }
 
 export async function finishReminder(formData: FormData) {

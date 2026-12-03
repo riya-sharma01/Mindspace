@@ -13,7 +13,7 @@ const config: Config = {
       },
       fontFamily: { sans: ["var(--font-inter)", "system-ui", "sans-serif"], display: ["var(--font-fraunces)", "Georgia", "serif"] },
       fontSize: {
-        page: ["1.75rem", { lineHeight: "2.25rem", fontWeight: "650", letterSpacing: "-0.02em" }],
+        page: ["1.5rem", { lineHeight: "2rem", fontWeight: "650", letterSpacing: "-0.02em" }],
         section: ["1.125rem", { lineHeight: "1.75rem", fontWeight: "600", letterSpacing: "-0.01em" }],
         card: ["0.9375rem", { lineHeight: "1.375rem", fontWeight: "600" }],
         body: ["0.9375rem", { lineHeight: "1.5rem" }],

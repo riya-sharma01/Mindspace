@@ -18,7 +18,11 @@
   --c-cooking: #A9C98F; --c-learning: #F0A58C; --c-tech: #B7ABF2; --c-fitness: #8CC4E0;
   color-scheme: dark;
 }
-html, body { background: var(--bg); color: var(--text); }
+html { font-size: 14px; }
+@media (min-width: 768px) { html { font-size: 15px; } }
+html, body { background: var(--bg); color: var(--text); max-width: 100vw; overflow-x: hidden; }
+img, svg, video { max-width: 100%; }
+h1, h2, h3, p { overflow-wrap: anywhere; }
 body { font-family: var(--font-inter), system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }

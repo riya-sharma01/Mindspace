@@ -1,3 +1,31 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Offline · Mindspace</title>
-<style>body{font-family:system-ui,sans-serif;background:#F7F8FA;color:#172033;display:grid;place-items:center;min-height:100vh;margin:0}main{max-width:26rem;padding:1.5rem}@media(prefers-color-scheme:dark){body{background:#10131A;color:#F0F3F8}}</style></head>
-<body><main><h1>You're offline</h1><p>Mindspace can't reach the network. Reconnect and reload. Offline reading and editing arrives in a later release.</p></main></body></html>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Offline · Mindspace</title>
+<style>:root{--bg:#FAF8FD;--ink:#1F1A33;--muted:#6B6580;--line:#E6E0F0;--acc:#5B3FA8}@media(prefers-color-scheme:dark){:root{--bg:#15121F;--ink:#F1EEFA;--muted:#B0A8C8;--line:#302A45;--acc:#B9A6F2}}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,sans-serif;padding:24px 20px;max-width:480px;margin-inline:auto}
+h1{font-family:Georgia,serif;font-weight:400;font-size:30px;margin:8px 0}p{color:var(--muted);line-height:1.5}
+input[type=text],input[type=url]{width:100%;box-sizing:border-box;border:1px solid var(--line);border-radius:16px;background:transparent;color:var(--ink);padding:12px 14px;font:inherit;margin:6px 0 12px}
+label.t{font-size:13px;font-weight:600}.chips{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 14px}.chips label{position:relative}
+.chips input{position:absolute;opacity:0;width:0;height:0;margin:0}.chips span{display:block;border:1px solid var(--line);border-radius:999px;padding:11px 15px;font-size:14px}
+.chips input:checked+span{background:var(--ink);color:var(--bg);border-color:var(--ink)}.chips input:focus-visible+span{outline:2px solid var(--acc)}
+button{border:0;border-radius:999px;min-height:48px;padding:0 26px;font:600 15px system-ui;color:#fff;background:linear-gradient(90deg,#5B3FA8,#8B63D1);cursor:pointer}
+#msg{margin-top:14px;color:var(--ink)}a{color:var(--acc)}</style></head>
+<body><h1>You're offline</h1><p>You can still save a link. It stays on this phone and syncs to Mindspace the next time you open the app online.</p>
+<form id="f"><label class="t" for="u">Link</label><input id="u" type="url" required placeholder="Paste a reel or short link">
+<label class="t" for="n">Note to future you</label><input id="n" type="text" maxlength="200" placeholder="e.g. chicken curry, less chilli">
+<div class="t label" style="font-size:13px;font-weight:600">Category</div><div class="chips" id="cats"></div>
+<div style="font-size:13px;font-weight:600">Remind me</div><div class="chips" id="rem"></div>
+<button type="submit">Save on this phone</button></form><p id="msg" role="status"></p><p><a href="/">Try Mindspace again</a></p>
+<script>
+var q=new URLSearchParams(location.search),shared=[q.get("url"),q.get("text")].filter(Boolean).join(" "),t=q.get("title")||"";
+var m=shared.match(/https?:\/\/\S+/);document.getElementById("u").value=m?m[0]:shared;if(t&&!/https?:\/\//.test(t))document.getElementById("n").value=t;
+["Cooking","Tech","Learning","Fitness"].forEach(function(c){document.getElementById("cats").insertAdjacentHTML("beforeend",'<label><input type="checkbox" name="c" value="'+c+'"><span>'+c+'</span></label>')});
+[["none","No reminder"],["1h","In 1 hour"],["tonight","Tonight"],["tomorrow","Tomorrow"],["weekend","Weekend"]].forEach(function(r,i){document.getElementById("rem").insertAdjacentHTML("beforeend",'<label><input type="radio" name="r" value="'+r[0]+'"'+(i?'':' checked')+'><span>'+r[1]+'</span></label>')});
+function when(k){var n=new Date(),d=new Date();if(k==="1h")return new Date(n.getTime()+36e5).toISOString();
+if(k==="tonight"){d.setHours(20,0,0,0);return(d<=n?new Date(n.getTime()+72e5):d).toISOString()}
+if(k==="tomorrow"){d.setDate(d.getDate()+1);d.setHours(9,0,0,0);return d.toISOString()}
+if(k==="weekend"){d.setDate(d.getDate()+((6-d.getDay()+7)%7||7));d.setHours(10,0,0,0);return d.toISOString()}return""}
+function db(){return new Promise(function(res,rej){var r=indexedDB.open("mindspace",1);r.onupgradeneeded=function(){r.result.createObjectStore("queue",{keyPath:"id",autoIncrement:true})};r.onsuccess=function(){res(r.result)};r.onerror=function(){rej(r.error)}})}
+document.getElementById("f").addEventListener("submit",function(e){e.preventDefault();var msg=document.getElementById("msg");
+var tags=[].slice.call(document.querySelectorAll("input[name=c]:checked")).map(function(x){return x.value});
+var item={url:document.getElementById("u").value.trim(),note:document.getElementById("n").value.trim(),tags:tags,remind_at:when(document.querySelector("input[name=r]:checked").value),queued_at:new Date().toISOString()};
+db().then(function(d){var tx=d.transaction("queue","readwrite");tx.objectStore("queue").add(item);tx.oncomplete=function(){d.close();msg.textContent="Saved on this phone. It will sync when you're back online.";document.getElementById("f").reset()}}).catch(function(){msg.textContent="Could not save on this phone. Try again when you're online."})});
+</script></body></html>
