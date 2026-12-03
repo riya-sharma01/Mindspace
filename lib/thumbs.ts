@@ -22,7 +22,7 @@ export async function cardInfo(supabase: Sb, rows: { id: string; kind: string; s
   const out = new Map<string, CardInfo>();
   for (const r of rows) { const y = ytId(r.source_url); out.set(r.id, { tags: [], thumb: y ? `https://i.ytimg.com/vi/${y}/hqdefault.jpg` : undefined }); }
   if (!rows.length) return out;
-  const fileIds = rows.filter((r) => r.kind === "file").map((r) => r.id);
+  const fileIds = rows.map((r) => r.id);
   const filesQuery: PromiseLike<{ data: unknown }> = fileIds.length
     ? supabase.from("files").select("resource_id,storage_path").in("resource_id", fileIds).like("mime_type", "image/%")
     : Promise.resolve({ data: [] });

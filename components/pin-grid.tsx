@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { MoreHorizontal } from "lucide-react";
 import { ItemLink } from "@/components/item-link";
+import { friendlyLabel } from "@/lib/labels";
 import type { Summary } from "@/lib/types";
 import type { CardInfo } from "@/lib/thumbs";
 
@@ -16,13 +17,13 @@ const BY_TAG: Record<string, { bg: string; a: string; b: string }> = {
   fun: { bg: "#DAD3EE", a: "#9B8BCB", b: "#F8D9C6" },
 };
 const hash = (s: string) => { let h = 7; for (const c of s) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h; };
-const host = (u: string | null) => { try { return u ? new URL(u).hostname.replace(/^www\./, "") : ""; } catch { return ""; } };
+const host = (u: string | null) => friendlyLabel(u);
 
 // Paper-cut-out cover, chosen from the item's id so it stays the same every time.
-function Cover({ id, height, tag }: { id: string; height?: number; tag?: string }) {
+function Cover({ id, height, tag, label }: { id: string; height?: number; tag?: string; label?: string }) {
   const n = hash(id), p = BY_TAG[(tag ?? "").toLowerCase()] ?? PALS[n % 4], v = Math.floor(n / 4) % 4, h = height ?? 88 + (n % 3) * 22;
   return (
-    <div style={{ backgroundImage: `linear-gradient(160deg, ${p.bg}, ${p.b}99)` }}>
+    <div className="relative" style={{ backgroundImage: `linear-gradient(160deg, ${p.bg}, ${p.b}99)` }}>
       <svg viewBox="0 0 160 150" preserveAspectRatio="xMidYMid slice" style={{ height: h }} className="block w-full" aria-hidden="true">
         <defs><filter id="ms-grain"><feTurbulence type="fractalNoise" baseFrequency=".85" numOctaves="2" stitchTiles="stitch" /><feColorMatrix type="saturate" values="0" /></filter></defs>
         {v === 0 && <><path d="M30 150V80a50 50 0 01100 0v70z" fill={p.a} /><circle cx="120" cy="34" r="16" fill={p.b} /></>}
@@ -31,6 +32,7 @@ function Cover({ id, height, tag }: { id: string; height?: number; tag?: string 
         {v === 3 && <><circle cx="116" cy="38" r="18" fill={p.b} /><path d="M80 150c-30-20-24-66 6-96 30 30 30 76-6 96z" fill={p.a} /><path d="M80 150V70" stroke={p.b} strokeWidth="3" /></>}
       <rect width="160" height="150" filter="url(#ms-grain)" opacity=".10" style={{ mixBlendMode: "multiply" }} />
       </svg>
+      {label && <span className="absolute bottom-1.5 left-1.5 flex items-center gap-1 rounded-full bg-white/90 px-2 py-1 text-[10px] font-semibold text-[#1F1A33] shadow-sm"><svg width="9" height="9" viewBox="0 0 10 10" aria-hidden="true"><path d="M2 1l7 4-7 4z" fill="currentColor" /></svg>{label}</span>}
     </div>
   );
 }
@@ -48,7 +50,7 @@ export function PinGrid({ rows, info, compact = false }: { rows: Summary[]; info
                 {c?.thumb ? (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img src={c.thumb} alt="" loading="lazy" className={`w-full bg-bg object-cover ${compact ? "h-16" : ""}`} />
-                ) : <Cover id={r.id} height={compact ? 64 : undefined} tag={tag} />}
+                ) : <Cover id={r.id} height={compact ? 72 : undefined} tag={tag} label={r.source_url ? host(r.source_url) : undefined} />}
                 <div className={compact ? "space-y-0.5 p-2.5" : "space-y-1 p-3.5"}>
                   {tag && <p className="text-[10px] font-bold uppercase tracking-[0.1em] text-muted" style={KNOWN.includes(tag.toLowerCase()) ? { color: `var(--c-${tag.toLowerCase()})` } : undefined}>{tag}</p>}
                   <p className={`font-display leading-snug ${compact ? "line-clamp-2 text-[13px]" : "line-clamp-3 text-[15px]"}`}>{r.title}</p>

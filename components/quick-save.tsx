@@ -22,6 +22,8 @@ export function QuickSave({ defaultUrl = "", defaultNote = "", compact = false }
   const [kind, setKind] = useState("none");
   const [custom, setCustom] = useState("");
   const [msg, setMsg] = useState("");
+  const [link, setLink] = useState(defaultUrl);
+  const noPreview = /instagram\.com|tiktok\.com|facebook\.com|fb\.watch/i.test(link);
   // With no connection, keep the save on this phone and sync it later.
   async function offlineSubmit(e: React.FormEvent<HTMLFormElement>) {
     if (navigator.onLine) return;
@@ -41,11 +43,12 @@ export function QuickSave({ defaultUrl = "", defaultNote = "", compact = false }
     <form action={quickSave} onSubmit={offlineSubmit} className={compact ? "space-y-3 rounded-3xl bg-surface p-3.5 shadow-raised" : "space-y-5 rounded-3xl bg-surface p-4 shadow-raised sm:p-5"}>
       <input type="hidden" name="remind_at" value={remindAt(kind, custom)} />
       <label className="block text-label">Link
-        <input name="url" defaultValue={defaultUrl} required inputMode="url" autoComplete="off" placeholder="Paste the reel, short or article link" className="field mt-1 text-base" />
+        <input name="url" defaultValue={defaultUrl} onChange={(e) => setLink(e.target.value)} required inputMode="url" autoComplete="off" placeholder="Paste the reel, short or article link" className="field mt-1 text-base" />
       </label>
       <label className="block text-label">Note to future you
-        <input name="note" defaultValue={defaultNote} maxLength={200} placeholder="e.g. chicken curry, add less chilli" className="field mt-1" />
+        <input name="note" defaultValue={defaultNote} maxLength={200} required={noPreview} placeholder="e.g. chicken curry, add less chilli" className="field mt-1" />
       </label>
+      {noPreview && <p className="-mt-2 text-meta text-accent">This site doesn't share a preview. A few words here is how you'll recognise it later.</p>}
       <fieldset>
         <legend className="mb-2 text-label">Category</legend>
         <div className="flex flex-wrap gap-2">

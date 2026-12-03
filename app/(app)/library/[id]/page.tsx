@@ -2,6 +2,7 @@ import { notFound, redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { updateResource, trashResource, linkResource, unlinkResource, connectResources, disconnectResources } from "@/lib/actions";
 import Link from "next/link";
+import { CoverUpload } from "@/components/cover-upload";
 import { Flash } from "@/components/flash";
 import { ConfirmButton } from "@/components/confirm-button";
 import { KIND_LABEL, STATUS_LABEL, STATUS_VALUES, IDEA_LABEL, type Resource, type FileRow } from "@/lib/types";
@@ -23,7 +24,7 @@ export default async function ResourcePage({ params, searchParams }: { params: P
   if (r.status === "deleted") redirect("/trash");
   await supabase.from("resources").update({ last_accessed_at: new Date().toISOString() }).eq("id", id);
 
-  const file = r.files[0];
+  const file = r.kind === "file" ? r.files[0] : undefined;
   let downloadUrl: string | undefined;
   if (file) {
     const { data: s } = await supabase.storage.from("resources").createSignedUrl(file.storage_path, 300, { download: file.file_name });
@@ -73,6 +74,13 @@ export default async function ResourcePage({ params, searchParams }: { params: P
           {file.file_name} · {(file.size_bytes / 1024 / 1024).toFixed(2)} MB
           {downloadUrl && <> · <a href={downloadUrl} className="text-accent underline">Download</a></>}
         </p>
+      )}
+      {r.kind === "link" && (
+        <section className="space-y-2 rounded-panel border border-line bg-surface p-5" aria-labelledby="cov">
+          <h2 id="cov" className="text-section">Cover picture</h2>
+          <p className="text-meta text-muted">Instagram and TikTok don't share a preview. Add a screenshot or any picture and it shows on your board.</p>
+          <CoverUpload resourceId={r.id} />
+        </section>
       )}
       <form action={updateResource} className="space-y-4 rounded-panel border border-line bg-surface p-5">
         <input type="hidden" name="id" value={r.id} />

@@ -2,6 +2,7 @@
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
+import { friendlyUrl } from "@/lib/labels";
 import { STATUS_VALUES, PROJECT_STATUS_LABEL, IDEA_LABEL, MAX_FILE_BYTES } from "@/lib/types";
 
 type Sb = Awaited<ReturnType<typeof createClient>>;
@@ -214,7 +215,7 @@ async function saveCore(supabase: Sb, uid: string, input: { url: string; note: s
   const when = new Date(input.remind_at);
   const ms = when.getTime() - Date.now();
   const remind = !Number.isNaN(ms) && ms > -60_000 && ms < 366 * 86_400_000 ? when.toISOString() : null;
-  const title = ((await youtubeTitle(u)) ?? (input.note ? input.note.slice(0, 80) : u.hostname.replace(/^www\./, ""))).slice(0, 300);
+  const title = ((await youtubeTitle(u)) ?? (input.note ? input.note.slice(0, 80) : friendlyUrl(u))).slice(0, 300);
   const { data, error } = await supabase.from("resources").insert({
     owner_id: uid, kind: "link", title, source_url: u.toString(), description: opt(input.note), status: "active", remind_at: remind }).select("id").single();
   if (error || !data) return { ok: false, retry: true, error: "Could not save that. Try again." };
@@ -305,4 +306,22 @@ export async function disconnectResources(formData: FormData) {
   const id = str(formData, "id"), back = str(formData, "back");
   if (isId(id)) await supabase.from("resource_relationships").delete().eq("id", id);
   redirect(`/library/${isId(back) ? back : ""}?ok=${enc("Connection removed. Both items are untouched.")}`);
+}
+
+// ---- Cover picture for a link ----
+export async function attachCover(input: { resourceId: string; path: string; name: string; mime: string; size: number }): Promise<{ ok: boolean }> {
+  const { supabase, user } = await ctx();
+  if (!isId(input.resourceId) || !input.path.startsWith(`${user.id}/`) || !input.mime.startsWith("image/") || input.size <= 0 || input.size > 10 * 1024 * 1024) return { ok: false };
+  const { data: res } = await supabase.from("resources").select("id").eq("id", input.resourceId).neq("status", "deleted").maybeSingle();
+  if (!res) return { ok: false };
+  const { data: old } = await supabase.from("files").select("id,storage_path").eq("resource_id", input.resourceId).like("mime_type", "image/%");
+  const olds = (old ?? []) as { id: string; storage_path: string }[];
+  const { error } = await supabase.from("files").insert({ owner_id: user.id, resource_id: input.resourceId, storage_path: input.path, file_name: input.name, mime_type: input.mime, size_bytes: input.size });
+  if (error) return { ok: false };
+  if (olds.length) {
+    await supabase.storage.from("resources").remove(olds.map((o) => o.storage_path));
+    await supabase.from("files").delete().in("id", olds.map((o) => o.id));
+  }
+  revalidatePath("/"); revalidatePath("/library"); revalidatePath(`/library/${input.resourceId}`);
+  return { ok: true };
 }

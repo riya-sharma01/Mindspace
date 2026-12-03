@@ -67,3 +67,6 @@ Lavender, peach and sage palette with a violet gradient accent. Change the CSS v
 
 ## Offline saving
 With no connection, saves (links, note, tags, reminder) are stored in the phone's IndexedDB and sent to your account automatically when you are back online; a pill at the top shows what is waiting. Sharing a reel while offline opens a small save form (`public/offline.html`). Not yet offline: viewing your board, searching, files and editing. Reminder notifications still need a connection.
+
+## Sites without previews
+Instagram, TikTok and Facebook do not share a title or thumbnail, so those saves get a friendly name ("Instagram reel"), ask for a note, and let you add your own cover picture from the details page.
