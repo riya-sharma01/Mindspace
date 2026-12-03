@@ -70,3 +70,6 @@ With no connection, saves (links, note, tags, reminder) are stored in the phone'
 
 ## Sites without previews
 Instagram, TikTok and Facebook do not share a title or thumbnail, so those saves get a friendly name ("Instagram reel"), ask for a note, and let you add your own cover picture from the details page.
+
+## Link previews
+YouTube (thumbnail derived from the id), Spotify, TikTok, Vimeo and SoundCloud return a title and picture through their official oEmbed feeds when you save; the picture is copied into your own storage. Instagram, Facebook and X do not share previews. Existing saves are not updated; re-save or add a cover picture. No migration needed.

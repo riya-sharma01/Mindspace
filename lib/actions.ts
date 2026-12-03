@@ -198,13 +198,42 @@ export async function unlinkResource(formData: FormData) {
 }
 
 // ---- Quick save and reminders ----
-async function youtubeTitle(u: URL): Promise<string | null> {
-  if (!/^(www\.|m\.)?(youtube\.com|youtu\.be)$/.test(u.hostname)) return null; // fixed hosts only: never fetch arbitrary user URLs from the server
+// Official "oEmbed" preview feeds, one fixed address per site (the server never fetches arbitrary user URLs here).
+function oembedUrl(u: URL): { url: string; youtube: boolean } | null {
+  const h = u.hostname.replace(/^(www\.|m\.)/, ""), e = encodeURIComponent(u.toString());
+  if (h === "youtube.com" || h === "youtu.be") return { url: `https://www.youtube.com/oembed?format=json&url=${e}`, youtube: true };
+  if (h === "open.spotify.com") return { url: `https://open.spotify.com/oembed?url=${e}`, youtube: false };
+  if (h.endsWith("tiktok.com")) return { url: `https://www.tiktok.com/oembed?url=${e}`, youtube: false };
+  if (h === "vimeo.com") return { url: `https://vimeo.com/api/oembed.json?url=${e}`, youtube: false };
+  if (h === "soundcloud.com") return { url: `https://soundcloud.com/oembed?format=json&url=${e}`, youtube: false };
+  return null;
+}
+async function fetchMeta(u: URL): Promise<{ title?: string; thumb?: string } | null> {
+  const o = oembedUrl(u);
+  if (!o) return null;
   try {
-    const r = await fetch(`https://www.youtube.com/oembed?format=json&url=${enc(u.toString())}`, { signal: AbortSignal.timeout(3000) });
+    const r = await fetch(o.url, { signal: AbortSignal.timeout(3500) });
     if (!r.ok) return null;
-    return ((await r.json()) as { title?: string }).title ?? null;
+    const j = (await r.json()) as { title?: string; thumbnail_url?: string };
+    return { title: j.title?.trim() || undefined, thumb: o.youtube ? undefined : j.thumbnail_url }; // YouTube thumbnails are derived from the id
   } catch { return null; }
+}
+// Download the preview picture once and keep it in the user's own storage (provider links can expire).
+async function saveThumb(supabase: Sb, uid: string, resourceId: string, thumbUrl: string) {
+  try {
+    const t = new URL(thumbUrl);
+    if (t.protocol !== "https:" || t.hostname === "localhost" || t.hostname.includes(":") || /^(\d+\.){3}\d+$/.test(t.hostname)) return;
+    const r = await fetch(t, { signal: AbortSignal.timeout(4000) });
+    const type = (r.headers.get("content-type") ?? "").split(";")[0];
+    if (!r.ok || !type.startsWith("image/")) return;
+    const buf = await r.arrayBuffer();
+    if (buf.byteLength === 0 || buf.byteLength > 3_000_000) return;
+    const ext = type.includes("png") ? "png" : type.includes("webp") ? "webp" : "jpg";
+    const path = `${uid}/${crypto.randomUUID()}-cover.${ext}`;
+    const up = await supabase.storage.from("resources").upload(path, buf, { contentType: type });
+    if (up.error) return;
+    await supabase.from("files").insert({ owner_id: uid, resource_id: resourceId, storage_path: path, file_name: `cover.${ext}`, mime_type: type, size_bytes: buf.byteLength });
+  } catch { /* no preview picture; the coloured card is used */ }
 }
 
 async function saveCore(supabase: Sb, uid: string, input: { url: string; note: string; tags: string[]; remind_at: string }):
@@ -215,11 +244,13 @@ async function saveCore(supabase: Sb, uid: string, input: { url: string; note: s
   const when = new Date(input.remind_at);
   const ms = when.getTime() - Date.now();
   const remind = !Number.isNaN(ms) && ms > -60_000 && ms < 366 * 86_400_000 ? when.toISOString() : null;
-  const title = ((await youtubeTitle(u)) ?? (input.note ? input.note.slice(0, 80) : friendlyUrl(u))).slice(0, 300);
+  const meta = await fetchMeta(u);
+  const title = (meta?.title ?? (input.note ? input.note.slice(0, 80) : friendlyUrl(u))).slice(0, 300);
   const { data, error } = await supabase.from("resources").insert({
     owner_id: uid, kind: "link", title, source_url: u.toString(), description: opt(input.note), status: "active", remind_at: remind }).select("id").single();
   if (error || !data) return { ok: false, retry: true, error: "Could not save that. Try again." };
   await setTags(supabase, uid, data.id, input.tags.join(","));
+  if (meta?.thumb) await saveThumb(supabase, uid, data.id, meta.thumb);
   await log(supabase, uid, "resource.quick_saved", data.id);
   return { ok: true, remind: !!remind, dupe: !!(dupe && dupe.length) };
 }
