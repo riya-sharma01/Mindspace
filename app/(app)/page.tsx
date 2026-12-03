@@ -60,12 +60,17 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ o
     <div className="mx-auto h-[calc(100dvh-3.5rem-1.5rem-6rem)] max-w-6xl overflow-hidden md:grid md:h-[calc(100dvh-3.5rem-3rem)] md:grid-cols-[1fr_21rem] md:gap-6">
       <section className="flex h-full min-h-0 flex-col gap-3 overflow-hidden">
         <Flash ok={sp.ok} />
-        <header className="shrink-0">
+        <header className="relative shrink-0 overflow-hidden rounded-3xl p-4" style={{ backgroundImage: "linear-gradient(120deg, color-mix(in srgb, var(--accent) 16%, var(--surface)), color-mix(in srgb, #F6D5C3 55%, var(--surface)))" }}>
+          <svg className="pointer-events-none absolute bottom-0 right-0 h-full" viewBox="0 0 200 100" preserveAspectRatio="xMaxYMax meet" aria-hidden="true">
+            <circle cx="150" cy="36" r="17" fill="#F6D5C3" /><path d="M40 100c30-34 60-26 90-8s50 8 70-14v22z" fill="#CFC6EA" /><path d="M90 100c26-24 56-20 84-4l26-6v10z" fill="#9B8BCB" opacity=".85" />
+          </svg>
+          <div className="relative">
           <Greeting name={name} />
           <p className="mt-0.5 font-display text-base italic text-accent">
             {dueNow > 0 ? `${dueNow} thing${dueNow === 1 ? " is" : "s are"} waiting for you.` : "Everything is in its place."}
             {forgottenRes.total > 0 && <> <Link href="/review" className="underline">{forgottenRes.total} to revisit</Link></>}
           </p>
+          </div>
         </header>
         <form action="/library" role="search" className="relative shrink-0">
           <Search size={17} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted" aria-hidden />
