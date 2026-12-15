@@ -1,75 +1,110 @@
-# Mindspace (Phase 1 Foundation + Phase 2 Core)
 
-Next.js 15 + TypeScript + Tailwind + Supabase (Postgres, Auth). Installable PWA shell.
+# Mindspace
 
-## What works in this phase
-- Registration with email verification, sign in, sign out (Supabase Auth)
-- Route protection via middleware; secure session cookies
-- Postgres schema with row-level security (`supabase/migrations/0001_foundation.sql`)
-- Responsive shell: collapsible sidebar (desktop), bottom nav (mobile), light/dark theme using your palettes
-- Settings: AI on/off and review cadence, saved to the database
-- PWA: manifest, icons, service worker (app-shell + offline page), update prompt (production build only)
+A personal knowledge management PWA to capture, organize, connect, and revisit bookmarks, notes, files, and ideas.
 
-## Not built yet (shown honestly as "Planned for Phase N" in the UI)
-Capture, library, projects, notes, search, AI, graph, sync/offline data, device revocation, password reset, onboarding, landing page, tests. `device_sessions`, `activity_logs` and `tags` tables exist but have no UI yet.
+[**Live Demo**](https://mindspace-cn77.vercel.app/) · [GitHub Repository](https://github.com/riya-sharma01/Mindspace)
 
-## Setup
-1. Create a Supabase project. In the SQL editor, run `supabase/migrations/0001_foundation.sql`.
-2. Auth > URL Configuration: set Site URL to your URL and add `<site>/auth/callback` as a redirect URL.
-3. `cp .env.example .env.local` and fill in the project URL and anon key (Settings > API).
-4. `npm install && npm run dev` (open http://localhost:3000)
-5. Production check of the PWA: `npm run build && npm start`, then install from the browser.
+## Overview
 
-## Security notes
-- Only the anon key is used, and RLS is enabled on every table with owner-only policies. `activity_logs` is append-only.
-- Keep any service-role key server-only; it is not used in Phase 1.
-- Backups: enable Supabase daily backups / PITR on your plan; test a restore before storing real data.
+Mindspace is an installable personal workspace designed to help users save useful information and turn scattered resources into an organized, searchable knowledge library.
 
-## Next: Phase 2
-Resources, files and storage buckets (with RLS), inbox capture, library views, projects, notes and ideas.
+## Features
 
-## Phase 2 additions
-- Run `supabase/migrations/0002_core.sql` in the SQL Editor (after 0001). It creates resources, files, projects, project links, resource tags, and a private `resources` storage bucket (50 MB limit, type allow-list, per-user folders).
-- Inbox capture: multi-file upload (drag and drop or picker), links, text snippets; optional reason and tags; exact-duplicate warning by SHA-256 (never auto-deleted).
-- Library: list/grid views, search, status and type filters, pagination. Resource page: edit details, tags, status, priority, review date, download via 5-minute signed URL.
-- Projects: create, edit, link existing resources (no file copies). Notes & Ideas: create and edit with idea stages. Trash: restore or permanently delete after confirmation.
-- Not yet built: timeline/table/category views, bulk actions, version history, Markdown rendering and autosave, backlinks, templates, camera capture, full-text search (Phase 4), project activity feed.
+- **Quick Capture:** Save links, notes, text snippets, and files.
+- **Knowledge Library:** Organize saved resources with tags, filters, and search.
+- **Projects:** Group related resources and ideas.
+- **Reminders:** Schedule reminders to revisit saved content.
+- **Review & Archive:** Revisit forgotten resources, archive items, and restore them when needed.
+- **Connections:** Link related resources and discover connections through shared tags.
+- **Offline Saving:** Queue supported saves locally using IndexedDB and sync when online.
+- **PWA Support:** Installable app with responsive layouts and an offline app shell.
+- **Data Export:** Download personal data in JSON format.
 
-## Quick save and reminders (Phase 2b)
-- Run `supabase/migrations/0003_reminders.sql`, then `npm install` (adds `web-push`).
-- Home is now one screen: paste a link, tap a category, tap a reminder time, Save. Search is the box at the top; it covers notes, tags, links and titles.
-- **Android share menu:** build and install the app (`npm run build && npm start`, over HTTPS for a phone) and "Mindspace" appears in Android's Share sheet. Shared links open `/share` with the link prefilled.
-- **Reminders while the app is open:** tap "Turn on reminder notifications" on Home. The app checks every minute.
-- **Reminders while the app is closed (web push):** needs `npx web-push generate-vapid-keys`, the VAPID and `SUPABASE_SERVICE_ROLE_KEY` / `CRON_SECRET` values in `.env.local`, a deployed HTTPS site, and a scheduler calling `GET /api/cron/reminders` every minute with header `Authorization: Bearer <CRON_SECRET>` (for example Supabase `pg_cron` + `pg_net`, or any cron service). The service-role key bypasses security: keep it server-side only, never in a `NEXT_PUBLIC_` variable.
-- Titles are fetched automatically for YouTube links only. Instagram and TikTok usually block this, so your note and category are what you will search by.
+## Tech Stack
 
-## Phase 2c: review, archive, health, export
-- Run `supabase/migrations/0004_review.sql`.
-- Review: Forgotten treasures (14+ days unopened, with the reason shown; Open / Still useful / Archive / Not now) and duplicate-link detection. Nothing is changed automatically.
-- Digital health: plain counts (no score). Archive: restore or trash. Settings: "Download my data" (JSON records).
-- Still not built: knowledge graph, AI assistant, tasks/action center, teams and sharing, offline editing and conflict resolution, version history, semantic search, onboarding.
+| Layer | Technologies |
+|---|---|
+| Frontend | Next.js 15, React, TypeScript |
+| Styling | Tailwind CSS |
+| Backend & Database | Supabase, PostgreSQL |
+| Authentication | Supabase Auth |
+| Offline Storage | IndexedDB |
+| Deployment | Vercel |
 
-## Phase 4a: connections
-- Run `supabase/migrations/0005_relationships.sql`. Each resource page now has a Connected section: manual connections plus suggestions that share a tag (the shared tag is shown as the reason; no connection is created automatically).
-- Not built yet: graph view, AI assistant, semantic search.
+## Security
 
-## Board view
-Saved and Home now show a Pinterest-style board: masonry cards with a thumbnail (YouTube links and your image files), or a colourful placeholder with a category emoji for sites that block previews (Instagram, TikTok). Switch to List in Saved if you prefer rows. No migration needed.
+- Row Level Security (RLS) with owner-specific access policies.
+- Private resource storage with signed download URLs.
+- Secure authentication and session handling.
+- Service-role credentials kept server-side.
 
-## Design v5
-Warm ivory palette, Fraunces serif headings, terracotta accent, paper-cut-out covers, labelled sidebar (laptop) and floating bottom bar with a big plus (phone). Tokens live in `app/globals.css`; swap the variables to restyle everything. No migration.
+## Getting Started
 
-## Design v5.1
-Lavender, peach and sage palette with a violet gradient accent. Change the CSS variables at the top of `app/globals.css` to restyle the whole app.
+### Prerequisites
+- Node.js
+- npm
+- A Supabase project
 
-## Speed
-`vercel.json` runs the server in Singapore (`sin1`) to sit next to a Supabase project in Asia-Pacific. If your Supabase region is Mumbai use `bom1`; check it in Supabase > Project Settings > General. Pages now run their database queries in parallel and share one sign-in check per request.
+### Installation
 
-## Offline saving
-With no connection, saves (links, note, tags, reminder) are stored in the phone's IndexedDB and sent to your account automatically when you are back online; a pill at the top shows what is waiting. Sharing a reel while offline opens a small save form (`public/offline.html`). Not yet offline: viewing your board, searching, files and editing. Reminder notifications still need a connection.
+1. Clone the repository:
+   ```bash
+   git clone https://github.com/riya-sharma01/Mindspace.git
+   cd Mindspace
+   ```
 
-## Sites without previews
-Instagram, TikTok and Facebook do not share a title or thumbnail, so those saves get a friendly name ("Instagram reel"), ask for a note, and let you add your own cover picture from the details page.
+2. Install dependencies:
+   ```bash
+   npm install
+   ```
 
-## Link previews
-YouTube (thumbnail derived from the id), Spotify, TikTok, Vimeo and SoundCloud return a title and picture through their official oEmbed feeds when you save; the picture is copied into your own storage. Instagram, Facebook and X do not share previews. Existing saves are not updated; re-save or add a cover picture. No migration needed.
+3. Create a `.env.local` file using `.env.example` and configure your Supabase credentials.
+
+4. Run the SQL migrations in `supabase/migrations/` in the documented order.
+
+5. Start the development server:
+   ```bash
+   npm run dev
+   ```
+
+6. Open `http://localhost:3000`.
+
+## Project Status
+
+**Implemented**
+- Authentication and protected routes
+- Resource capture and library management
+- Projects, notes, tags, and reminders
+- Review, archive, and data export
+- Resource connections and board/list views
+- Offline save queue and PWA support
+
+**Planned**
+- Visual knowledge graph
+- AI-powered knowledge assistant
+- Semantic search
+- Offline editing and conflict resolution
+- Version history and collaboration
+
+## Technical Documentation
+
+<details>
+<summary>Database migrations</summary>
+
+- `0001_foundation.sql` — Initial schema, authentication-related data and RLS.
+- `0002_core.sql` — Resources, files, projects, tags and storage.
+- `0003_reminders.sql` — Reminder functionality.
+- `0004_review.sql` — Review and archive features.
+- `0005_relationships.sql` — Resource relationships.
+
+</details>
+
+<details>
+<summary>Offline limitations</summary>
+
+Mindspace currently supports offline capture for selected resource types using IndexedDB and syncs queued saves when connectivity returns.
+
+Offline browsing, file access, and editing are not fully supported.
+
+</details>
