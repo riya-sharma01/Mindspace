@@ -3,6 +3,9 @@
 A personal knowledge management PWA to capture, organize, connect, and revisit bookmarks, notes, files, and ideas.
 
 [**Live Demo**](https://mindspace-cn77.vercel.app/) · [GitHub Repository](https://github.com/riya-sharma01/Mindspace)
+## Preview
+
+![Mindspace Dashboard](assets/mindspace-dashboard.png)
 
 ## Overview
 
