@@ -3,11 +3,11 @@ import { useState } from "react";
 import { quickSave } from "@/lib/actions";
 import { enqueue } from "@/lib/offline-queue";
 
-const CATS = ["Cooking", "Tech", "Learning", "Fitness", "Fun", "Shopping"];
-const REMIND = [["none", "No reminder"], ["1h", "In 1 hour"], ["tonight", "Tonight"], ["tomorrow", "Tomorrow"], ["weekend", "Weekend"], ["custom", "Pick a time"]];
-const CHIP = "block cursor-pointer rounded-full border border-line bg-surface px-3.5 py-2 text-meta peer-checked:border-ink peer-checked:bg-ink peer-checked:text-bg peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-accent";
+export const CATS = ["Cooking", "Tech", "Learning", "Fitness", "Fun", "Shopping"];
+export const REMIND = [["none", "No reminder"], ["1h", "In 1 hour"], ["tonight", "Tonight"], ["tomorrow", "Tomorrow"], ["weekend", "Weekend"], ["custom", "Pick a time"]];
+export const CHIP = "block cursor-pointer rounded-full border border-line bg-surface px-3.5 py-2 text-meta peer-checked:border-ink peer-checked:bg-ink peer-checked:text-bg peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-accent";
 
-function remindAt(kind: string, custom: string): string {
+export function remindAt(kind: string, custom: string): string {
   const now = new Date(), d = new Date();
   if (kind === "1h") return new Date(now.getTime() + 3_600_000).toISOString();
   if (kind === "tonight") { d.setHours(20, 0, 0, 0); return (d <= now ? new Date(now.getTime() + 2 * 3_600_000) : d).toISOString(); }
@@ -46,7 +46,7 @@ export function QuickSave({ defaultUrl = "", defaultNote = "", compact = false }
         <input name="url" defaultValue={defaultUrl} onChange={(e) => setLink(e.target.value)} required inputMode="url" autoComplete="off" placeholder="Paste the reel, short or article link" className="field mt-1 text-base" />
       </label>
       <label className="block text-label">Note to future you
-        <input name="note" defaultValue={defaultNote} maxLength={200} required={noPreview} placeholder="e.g. chicken curry, add less chilli" className="field mt-1" />
+        <input name="note" defaultValue={defaultNote} maxLength={200} placeholder="e.g. chicken curry, add less chilli" className="field mt-1" />
       </label>
       {noPreview && <p className="-mt-2 text-meta text-accent">This site doesn't share a preview. A few words here is how you'll recognise it later.</p>}
       <fieldset>

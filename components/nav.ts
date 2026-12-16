@@ -1,9 +1,11 @@
-import { Home, Inbox, Library, FolderKanban, NotebookPen, Network, Sparkles, ListChecks, ClipboardCheck, HeartPulse, Archive, Trash2, Settings, type LucideIcon } from "lucide-react";
+import { LayoutGrid, Shuffle, Home, Inbox, Library, FolderKanban, NotebookPen, Network, Sparkles, ListChecks, ClipboardCheck, HeartPulse, Archive, Trash2, Settings, type LucideIcon } from "lucide-react";
 
 export type NavItem = { hidden?: boolean; slug: string; href: string; label: string; icon: LucideIcon; phase: number; blurb: string; mobile?: boolean };
 
 export const NAV: NavItem[] = [
   { slug: "home", href: "/", label: "Home", icon: Home, phase: 1, blurb: "", mobile: true },
+  { slug: "boards", href: "/boards", label: "Boards", icon: LayoutGrid, phase: 1, blurb: "" },
+  { slug: "rediscover", href: "/rediscover", label: "Rediscover", icon: Shuffle, phase: 1, blurb: "" },
   { slug: "inbox", href: "/inbox", label: "Inbox", icon: Inbox, phase: 2, blurb: "Everything you capture lands here first: files, links, snippets and notes, with your reason for saving it." },
   { slug: "library", href: "/library", label: "Saved", icon: Library, phase: 2, blurb: "All your resources in grid, list, table, timeline and category views, with filters and version history.", mobile: true },
   { slug: "projects", href: "/projects", label: "Projects", icon: FolderKanban, phase: 2, blurb: "Project spaces that hold documents, notes, tasks and related resources, without copying files.", mobile: true },

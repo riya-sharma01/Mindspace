@@ -4,3 +4,4 @@ node_modules
 
 # TypeScript build cache
 *.tsbuildinfo
+*.tsbuildinfo

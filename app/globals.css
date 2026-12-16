@@ -26,6 +26,8 @@ body {
   background-attachment: fixed;
 }
 .dark body { background-image: radial-gradient(52rem 28rem at 0% 0%, rgb(143 123 224 / .16), transparent 62%), radial-gradient(46rem 26rem at 100% 100%, rgb(229 132 104 / .10), transparent 62%); }
+@keyframes rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+.rise { animation: rise .4s ease both; }
 img, svg, video { max-width: 100%; }
 h1, h2, h3, p { overflow-wrap: anywhere; }
 body { font-family: var(--font-inter), system-ui, sans-serif; -webkit-font-smoothing: antialiased; }

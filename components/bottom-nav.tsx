@@ -1,10 +1,10 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Home, LayoutGrid, Plus, Clock, Settings } from "lucide-react";
+import { Home, LayoutGrid, Plus, Shuffle, Settings } from "lucide-react";
 
-const ITEMS = [{ href: "/", label: "Home", icon: Home }, { href: "/library", label: "Saved", icon: LayoutGrid }, null,
-  { href: "/review", label: "Review", icon: Clock }, { href: "/settings", label: "Settings", icon: Settings }];
+const ITEMS = [{ href: "/", label: "Home", icon: Home }, { href: "/boards", label: "Boards", icon: LayoutGrid }, null,
+  { href: "/rediscover", label: "Rediscover", icon: Shuffle }, { href: "/settings", label: "Settings", icon: Settings }];
 
 export function BottomNav() {
   const path = usePathname();

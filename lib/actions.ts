@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { friendlyUrl } from "@/lib/labels";
+import { fetchPageMeta, downloadImage } from "@/lib/preview";
 import { STATUS_VALUES, PROJECT_STATUS_LABEL, IDEA_LABEL, MAX_FILE_BYTES } from "@/lib/types";
 
 type Sb = Awaited<ReturnType<typeof createClient>>;
@@ -198,7 +199,7 @@ export async function unlinkResource(formData: FormData) {
 }
 
 // ---- Quick save and reminders ----
-// Official "oEmbed" preview feeds, one fixed address per site (the server never fetches arbitrary user URLs here).
+// Official "oEmbed" preview feeds (fixed addresses), then the page's own preview tags as a fallback.
 function oembedUrl(u: URL): { url: string; youtube: boolean } | null {
   const h = u.hostname.replace(/^(www\.|m\.)/, ""), e = encodeURIComponent(u.toString());
   if (h === "youtube.com" || h === "youtu.be") return { url: `https://www.youtube.com/oembed?format=json&url=${e}`, youtube: true };
@@ -208,36 +209,40 @@ function oembedUrl(u: URL): { url: string; youtube: boolean } | null {
   if (h === "soundcloud.com") return { url: `https://soundcloud.com/oembed?format=json&url=${e}`, youtube: false };
   return null;
 }
-async function fetchMeta(u: URL): Promise<{ title?: string; thumb?: string } | null> {
+async function fetchMeta(u: URL): Promise<{ title?: string; thumb?: string; why?: string }> {
   const o = oembedUrl(u);
-  if (!o) return null;
-  try {
-    const r = await fetch(o.url, { signal: AbortSignal.timeout(3500) });
-    if (!r.ok) return null;
-    const j = (await r.json()) as { title?: string; thumbnail_url?: string };
-    return { title: j.title?.trim() || undefined, thumb: o.youtube ? undefined : j.thumbnail_url }; // YouTube thumbnails are derived from the id
-  } catch { return null; }
+  let why = "";
+  if (o) {
+    try {
+      const r = await fetch(o.url, { signal: AbortSignal.timeout(3500) });
+      if (r.ok) {
+        const j = (await r.json()) as { title?: string; thumbnail_url?: string };
+        const m = { title: j.title?.trim() || undefined, thumb: o.youtube ? undefined : j.thumbnail_url };
+        if (m.title || m.thumb || o.youtube) return m;
+      } else why = `the preview feed said ${r.status}`;
+    } catch { why = "the preview feed did not answer"; }
+    if (o.youtube) return { why };
+  }
+  const p = await fetchPageMeta(u);
+  return { title: p.title, thumb: p.thumb, why: p.title || p.thumb ? undefined : (p.why ?? why) };
 }
-// Download the preview picture once and keep it in the user's own storage (provider links can expire).
-async function saveThumb(supabase: Sb, uid: string, resourceId: string, thumbUrl: string) {
+// Keep the preview picture in the user's own storage (provider links can expire).
+async function saveThumb(supabase: Sb, uid: string, resourceId: string, thumbUrl: string): Promise<boolean> {
   try {
-    const t = new URL(thumbUrl);
-    if (t.protocol !== "https:" || t.hostname === "localhost" || t.hostname.includes(":") || /^(\d+\.){3}\d+$/.test(t.hostname)) return;
-    const r = await fetch(t, { signal: AbortSignal.timeout(4000) });
-    const type = (r.headers.get("content-type") ?? "").split(";")[0];
-    if (!r.ok || !type.startsWith("image/")) return;
-    const buf = await r.arrayBuffer();
-    if (buf.byteLength === 0 || buf.byteLength > 3_000_000) return;
-    const ext = type.includes("png") ? "png" : type.includes("webp") ? "webp" : "jpg";
+    const img = await downloadImage(new URL(thumbUrl));
+    if (!img) return false;
+    const ext = img.type.includes("png") ? "png" : img.type.includes("webp") ? "webp" : "jpg";
     const path = `${uid}/${crypto.randomUUID()}-cover.${ext}`;
-    const up = await supabase.storage.from("resources").upload(path, buf, { contentType: type });
-    if (up.error) return;
-    await supabase.from("files").insert({ owner_id: uid, resource_id: resourceId, storage_path: path, file_name: `cover.${ext}`, mime_type: type, size_bytes: buf.byteLength });
-  } catch { /* no preview picture; the coloured card is used */ }
+    const up = await supabase.storage.from("resources").upload(path, img.bytes, { contentType: img.type });
+    if (up.error) return false;
+    const { error } = await supabase.from("files").insert({ owner_id: uid, resource_id: resourceId, storage_path: path, file_name: `cover.${ext}`, mime_type: img.type, size_bytes: img.bytes.length });
+    if (error) { await supabase.storage.from("resources").remove([path]); return false; }
+    return true;
+  } catch { return false; }
 }
 
 async function saveCore(supabase: Sb, uid: string, input: { url: string; note: string; tags: string[]; remind_at: string }):
-  Promise<{ ok: boolean; retry?: boolean; error?: string; remind?: boolean; dupe?: boolean }> {
+  Promise<{ ok: boolean; id?: string; retry?: boolean; error?: string; remind?: boolean; dupe?: boolean }> {
   const u = parseUrl(input.url.match(/https?:\/\/\S+/)?.[0] ?? input.url);
   if (!u) return { ok: false, retry: false, error: "Paste a full link starting with http:// or https://." };
   const { data: dupe } = await supabase.from("resources").select("id").eq("source_url", u.toString()).neq("status", "deleted").limit(1);
@@ -252,7 +257,7 @@ async function saveCore(supabase: Sb, uid: string, input: { url: string; note: s
   await setTags(supabase, uid, data.id, input.tags.join(","));
   if (meta?.thumb) await saveThumb(supabase, uid, data.id, meta.thumb);
   await log(supabase, uid, "resource.quick_saved", data.id);
-  return { ok: true, remind: !!remind, dupe: !!(dupe && dupe.length) };
+  return { ok: true, id: data.id, remind: !!remind, dupe: !!(dupe && dupe.length) };
 }
 
 export async function quickSave(formData: FormData) {
@@ -355,4 +360,81 @@ export async function attachCover(input: { resourceId: string; path: string; nam
   }
   revalidatePath("/"); revalidatePath("/library"); revalidatePath(`/library/${input.resourceId}`);
   return { ok: true };
+}
+
+// Re-reads the preview for a saved link and says plainly why when none is available.
+export async function refreshPreview(formData: FormData) {
+  const { supabase } = await ctx();
+  const id = str(formData, "id");
+  if (!isId(id)) redirect("/library");
+  const { data } = await supabase.from("resources").select("title,source_url,owner_id").eq("id", id).neq("status", "deleted").maybeSingle();
+  const row = data as { title: string; source_url: string | null; owner_id: string } | null;
+  const u = row?.source_url ? parseUrl(row.source_url) : null;
+  if (!row || !u) redirect(`/library/${id}?error=${enc("This item has no web link to read a preview from.")}`);
+  const meta = await fetchMeta(u);
+  if (!meta.title && !meta.thumb) redirect(`/library/${id}?error=${enc(`No preview available (${meta.why ?? "unknown reason"}). Add a cover picture instead.`)}`);
+  if (meta.title && [friendlyUrl(u), u.hostname, u.hostname.replace(/^www\./, "")].includes(row.title)) await supabase.from("resources").update({ title: meta.title.slice(0, 300) }).eq("id", id);
+  let gotPicture = false;
+  if (meta.thumb) {
+    const { data: old } = await supabase.from("files").select("id,storage_path").eq("resource_id", id).like("mime_type", "image/%");
+    gotPicture = await saveThumb(supabase, row.owner_id, id, meta.thumb);
+    const olds = (old ?? []) as { id: string; storage_path: string }[];
+    if (gotPicture && olds.length) { await supabase.storage.from("resources").remove(olds.map((o) => o.storage_path)); await supabase.from("files").delete().in("id", olds.map((o) => o.id)); }
+  }
+  revalidatePath("/"); revalidatePath("/library"); revalidatePath(`/library/${id}`);
+  redirect(`/library/${id}?ok=${enc(gotPicture ? "Preview updated." : meta.thumb ? "Found a title, but the picture could not be downloaded." : "Title updated. This site shared no picture.")}`);
+}
+
+// ---- Save first, add details later ----
+// Used by the Android share sheet: the link is saved immediately, with no form. (No revalidatePath: this runs while a page renders.)
+export async function saveShared(input: { url: string }): Promise<{ ok: true; id: string; dupe: boolean } | { ok: false; error: string }> {
+  const { supabase, user } = await ctx();
+  const r = await saveCore(supabase, user.id, { url: input.url, note: "", tags: [], remind_at: "" });
+  return r.ok && r.id ? { ok: true, id: r.id, dupe: !!r.dupe } : { ok: false, error: r.error ?? "Could not save that. Try again." };
+}
+
+export async function addDetails(formData: FormData) {
+  const { supabase, user } = await ctx();
+  const id = str(formData, "id");
+  if (!isId(id)) redirect("/");
+  const { data } = await supabase.from("resources").select("title,source_url").eq("id", id).neq("status", "deleted").maybeSingle();
+  const row = data as { title: string; source_url: string | null } | null;
+  if (!row) redirect("/");
+  const note = str(formData, "note"), when = new Date(str(formData, "remind_at")), ms = when.getTime() - Date.now();
+  const remind = !Number.isNaN(ms) && ms > -60_000 && ms < 366 * 86_400_000 ? when.toISOString() : null;
+  const patch: Record<string, unknown> = {};
+  if (note) {
+    patch.description = note.slice(0, 500);
+    const u = row.source_url ? parseUrl(row.source_url) : null;
+    if (u && [friendlyUrl(u), u.hostname, u.hostname.replace(/^www\./, "")].includes(row.title)) patch.title = note.slice(0, 80);
+  }
+  if (remind) { patch.remind_at = remind; patch.reminded_at = null; }
+  if (Object.keys(patch).length) await supabase.from("resources").update(patch).eq("id", id);
+  const tags = [...formData.getAll("tags").map(String), str(formData, "more_tags")].join(",");
+  if (tags.replace(/,/g, "").trim()) await setTags(supabase, user.id, id, tags);
+  revalidatePath("/"); revalidatePath("/library");
+  redirect(`/?ok=${enc(remind ? "Saved. We'll remind you." : "Saved.")}`);
+}
+
+// ---- Done, and the swipe deck ----
+export async function toggleDone(formData: FormData) {
+  const { supabase } = await ctx();
+  const id = str(formData, "id"), back = safeBack(str(formData, "back"), "/");
+  if (isId(id)) {
+    const { data } = await supabase.from("resources").select("done_at").eq("id", id).maybeSingle();
+    await supabase.from("resources").update({ done_at: (data as { done_at: string | null } | null)?.done_at ? null : new Date().toISOString() }).eq("id", id);
+  }
+  revalidatePath("/"); revalidatePath("/library"); revalidatePath("/boards");
+  redirect(back);
+}
+
+export async function rediscoverAct(id: string, kind: "keep" | "archive" | "today" | "done") {
+  const { supabase } = await ctx();
+  if (!isId(id)) return;
+  const now = new Date().toISOString();
+  if (kind === "keep") await supabase.from("resources").update({ last_accessed_at: now, status: "useful" }).eq("id", id).neq("status", "deleted");
+  if (kind === "archive") await supabase.from("resources").update({ status: "archived" }).eq("id", id).neq("status", "deleted");
+  if (kind === "today") await supabase.from("resources").update({ remind_at: new Date(Date.now() + 3 * 3_600_000).toISOString(), reminded_at: null, last_accessed_at: now }).eq("id", id).neq("status", "deleted");
+  if (kind === "done") await supabase.from("resources").update({ done_at: now, last_accessed_at: now }).eq("id", id).neq("status", "deleted");
+  revalidatePath("/"); revalidatePath("/boards");
 }

@@ -124,3 +124,13 @@ Offline browsing, file access, and editing are not fully supported yet.
 ---
 
 Built as an ongoing project to explore personal knowledge management, full-stack development, and offline-first web applications.
+## Link previews
+YouTube (thumbnail derived from the id), Spotify, TikTok, Vimeo and SoundCloud return a title and picture through their official oEmbed feeds when you save; the picture is copied into your own storage. Instagram, Facebook and X do not share previews. Existing saves are not updated; re-save or add a cover picture. No migration needed.
+
+## Preview fallback
+If a site has no oEmbed feed (or it fails), Mindspace reads the page's own sharing tags (title and picture), the way chat apps do. Requests only go to public addresses; private networks are blocked at every redirect. Use "Refresh preview" on a saved link to retry and see why a preview is missing.
+
+## v7: save first, rediscover, progress
+- Run `supabase/migrations/0006_done.sql` BEFORE deploying (lists now read `done_at`).
+- Sharing a link from another app saves it instantly, then shows a "Got it" screen where note, category and reminder are optional.
+- Rediscover: swipe through your oldest unopened saves (keep, archive, do it today, did it). Boards: each category shows "x of y done". Saves can be marked done from their page.

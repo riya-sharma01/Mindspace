@@ -1,6 +1,6 @@
 import { notFound, redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import { updateResource, trashResource, linkResource, unlinkResource, connectResources, disconnectResources } from "@/lib/actions";
+import { toggleDone, refreshPreview, updateResource, trashResource, linkResource, unlinkResource, connectResources, disconnectResources } from "@/lib/actions";
 import Link from "next/link";
 import { CoverUpload } from "@/components/cover-upload";
 import { Flash } from "@/components/flash";
@@ -68,6 +68,7 @@ export default async function ResourcePage({ params, searchParams }: { params: P
         <h1 className="text-page">{r.title}</h1>
       </div>
       <Flash ok={sp.ok} error={sp.error} />
+      <form action={toggleDone}><input type="hidden" name="id" value={r.id} /><input type="hidden" name="back" value={`/library/${r.id}`} /><button className={r.done_at ? "btn-quiet" : "btn-primary"} type="submit">{r.done_at ? "Done ✓ (tap to undo)" : "Mark as done"}</button></form>
       {r.source_url && <p className="text-body"><a href={r.source_url} target="_blank" rel="noopener noreferrer" className="break-all text-accent underline">{r.source_url}</a></p>}
       {file && (
         <p className="text-body">
@@ -79,6 +80,7 @@ export default async function ResourcePage({ params, searchParams }: { params: P
         <section className="space-y-2 rounded-panel border border-line bg-surface p-5" aria-labelledby="cov">
           <h2 id="cov" className="text-section">Cover picture</h2>
           <p className="text-meta text-muted">Instagram and TikTok don't share a preview. Add a screenshot or any picture and it shows on your board.</p>
+          <form action={refreshPreview}><input type="hidden" name="id" value={r.id} /><button className="btn-quiet" type="submit">Refresh preview</button></form>
           <CoverUpload resourceId={r.id} />
         </section>
       )}

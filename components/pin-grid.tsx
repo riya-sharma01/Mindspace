@@ -5,13 +5,13 @@ import { friendlyLabel } from "@/lib/labels";
 import type { Summary } from "@/lib/types";
 import type { CardInfo } from "@/lib/thumbs";
 
-const PALS = [
+export const PALS = [
   { bg: "#DDE5CF", a: "#8FA67A", b: "#F1E3B5" }, { bg: "#F8D9C6", a: "#E8A184", b: "#FBEBD3" },
   { bg: "#DAD3EE", a: "#9B8BCB", b: "#EBD9E6" }, { bg: "#D3D8EE", a: "#7C8CC0", b: "#F4E7C8" },
 ];
 const KNOWN = ["cooking", "learning", "tech", "fitness"];
 // Each category has its own colour world, so the board reads at a glance.
-const BY_TAG: Record<string, { bg: string; a: string; b: string }> = {
+export const BY_TAG: Record<string, { bg: string; a: string; b: string }> = {
   cooking: { bg: "#F8D9C6", a: "#E8A184", b: "#FBEBD3" }, tech: { bg: "#D3D8EE", a: "#7C8CC0", b: "#EBD9E6" },
   learning: { bg: "#F4E7C8", a: "#E0B96B", b: "#F6C9D0" }, fitness: { bg: "#DDE5CF", a: "#8FA67A", b: "#CFE3E8" },
   fun: { bg: "#DAD3EE", a: "#9B8BCB", b: "#F8D9C6" },
@@ -20,7 +20,7 @@ const hash = (s: string) => { let h = 7; for (const c of s) h = (h * 31 + c.char
 const host = (u: string | null) => friendlyLabel(u);
 
 // Paper-cut-out cover, chosen from the item's id so it stays the same every time.
-function Cover({ id, height, tag, label }: { id: string; height?: number; tag?: string; label?: string }) {
+export function Cover({ id, height, tag, label }: { id: string; height?: number; tag?: string; label?: string }) {
   const n = hash(id), p = BY_TAG[(tag ?? "").toLowerCase()] ?? PALS[n % 4], v = Math.floor(n / 4) % 4, h = height ?? 88 + (n % 3) * 22;
   return (
     <div className="relative" style={{ backgroundImage: `linear-gradient(160deg, ${p.bg}, ${p.b}99)` }}>
@@ -44,8 +44,8 @@ export function PinGrid({ rows, info, compact = false }: { rows: Summary[]; info
       {rows.map((r, i) => {
         const c = info.get(r.id), tag = c?.tags[0];
         return (
-          <li key={r.id} className={compact ? `min-w-0 ${i >= 4 ? "hidden md:block" : ""}` : "mb-3 break-inside-avoid sm:mb-4"}>
-            <div className="group relative overflow-hidden rounded-2xl bg-surface shadow-raised transition hover:-translate-y-0.5">
+          <li key={r.id} className={`rise ${compact ? `min-w-0 ${i >= 4 ? "hidden md:block" : ""}` : "mb-3 break-inside-avoid sm:mb-4"}`} style={{ animationDelay: `${Math.min(i, 10) * 40}ms` }}>
+            <div className="group relative overflow-hidden rounded-2xl bg-surface shadow-raised transition hover:-translate-y-0.5 active:scale-[.98]">
               <ItemLink id={r.id} url={r.source_url} className="block">
                 {c?.thumb ? (
                   // eslint-disable-next-line @next/next/no-img-element
@@ -58,6 +58,7 @@ export function PinGrid({ rows, info, compact = false }: { rows: Summary[]; info
                   {!compact && <p className="pt-1 text-[11px] text-muted">{host(r.source_url) || new Date(r.created_at).toLocaleDateString()}</p>}
                 </div>
               </ItemLink>
+              {r.done_at && <span aria-label="Done" className="absolute left-1.5 top-1.5 grid h-6 w-6 place-items-center rounded-full bg-success text-[12px] text-white shadow-sm">✓</span>}
               {r.source_url && (
                 <Link href={`/library/${r.id}`} aria-label={`Details for ${r.title}`} className={`absolute right-1.5 top-1.5 grid place-items-center rounded-full bg-surface/90 text-ink shadow-raised ${compact ? "h-8 w-8" : "h-11 w-11"}`}><MoreHorizontal size={compact ? 15 : 18} /></Link>
               )}
