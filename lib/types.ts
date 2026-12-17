@@ -1,11 +1,11 @@
 export type Kind = "file" | "link" | "snippet" | "note" | "idea";
 export type Resource = {
   id: string; kind: Kind; title: string; description: string | null; body: string | null; source_url: string | null;
-  reason: string | null; done_at: string | null; priority: string; status: string; idea_status: string | null; review_date: string | null;
+  reason: string | null; done_at: string | null; cover_color: string | null; next_action: string | null; takeaway: string | null; priority: string; status: string; idea_status: string | null; review_date: string | null;
   created_at: string; updated_at: string; last_accessed_at: string | null;
 };
-export type Summary = Pick<Resource, "id" | "kind" | "title" | "description" | "status" | "idea_status" | "created_at" | "source_url" | "done_at">;
-export const SUMMARY_COLS = "id,kind,title,description,status,idea_status,created_at,source_url,done_at";
+export type Summary = Pick<Resource, "id" | "kind" | "title" | "description" | "status" | "idea_status" | "created_at" | "source_url" | "done_at" | "last_accessed_at" | "cover_color">;
+export const SUMMARY_COLS = "id,kind,title,description,status,idea_status,created_at,source_url,done_at,last_accessed_at,cover_color";
 export type FileRow = { id: string; storage_path: string; file_name: string; mime_type: string | null; size_bytes: number; sha256: string | null };
 export type Project = { id: string; title: string; description: string | null; objectives: string | null; status: string; start_date: string | null; target_date: string | null };
 

@@ -1,9 +1,10 @@
 import { notFound, redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import { toggleDone, refreshPreview, updateResource, trashResource, linkResource, unlinkResource, connectResources, disconnectResources } from "@/lib/actions";
+import { setCoverColor, toggleDone, refreshPreview, updateResource, trashResource, linkResource, unlinkResource, connectResources, disconnectResources } from "@/lib/actions";
 import Link from "next/link";
 import { OpenedPing } from "@/components/opened-ping";
-import { CoverUpload } from "@/components/cover-upload";
+import { CoverPicker } from "@/components/cover-picker";
+import { COVER_COLORS, COVER_COLOR_KEYS } from "@/lib/covers";
 import { Flash } from "@/components/flash";
 import { ConfirmButton } from "@/components/confirm-button";
 import { KIND_LABEL, STATUS_LABEL, STATUS_VALUES, IDEA_LABEL, type Resource, type FileRow } from "@/lib/types";
@@ -25,6 +26,7 @@ export default async function ResourcePage({ params, searchParams }: { params: P
   if (r.status === "deleted") redirect("/trash");
 
   const file = r.kind === "file" ? r.files[0] : undefined;
+  const hasCover = r.kind !== "file" && r.files.some((f) => (f.mime_type ?? "").startsWith("image/"));
   let downloadUrl: string | undefined;
   if (file) {
     const { data: s } = await supabase.storage.from("resources").createSignedUrl(file.storage_path, 300, { download: file.file_name });
@@ -77,12 +79,21 @@ export default async function ResourcePage({ params, searchParams }: { params: P
           {downloadUrl && <> · <a href={downloadUrl} className="text-accent underline">Download</a></>}
         </p>
       )}
-      {r.kind === "link" && (
-        <section className="space-y-2 rounded-panel border border-line bg-surface p-5" aria-labelledby="cov">
-          <h2 id="cov" className="text-section">Cover picture</h2>
-          <p className="text-meta text-muted">Instagram and TikTok don't share a preview. Add a screenshot or any picture and it shows on your board.</p>
-          <form action={refreshPreview}><input type="hidden" name="id" value={r.id} /><button className="btn-quiet" type="submit">Refresh preview</button></form>
-          <CoverUpload resourceId={r.id} />
+      {r.kind !== "file" && (
+        <section className="space-y-3 rounded-panel border border-line bg-surface p-5" aria-labelledby="cov">
+          <h2 id="cov" className="text-section">Cover</h2>
+          <p className="text-meta text-muted">Make this easy to spot among your saves. Add a screenshot or picture, or pick a colour for the cover card.</p>
+          <CoverPicker resourceId={r.id} hasCover={hasCover} />
+          <form action={setCoverColor} className="flex flex-wrap items-center gap-2">
+            <input type="hidden" name="id" value={r.id} />
+            <span className="text-meta text-muted">Colour</span>
+            {COVER_COLOR_KEYS.map((k) => (
+              <button key={k} name="color" value={k} type="submit" aria-label={COVER_COLORS[k].label} title={COVER_COLORS[k].label}
+                className={`h-9 w-9 rounded-full border-2 ${r.cover_color === k ? "border-ink" : "border-transparent"}`} style={{ background: COVER_COLORS[k].bg }} />
+            ))}
+            <button name="color" value="" type="submit" className="btn-quiet !min-h-[36px]">Auto</button>
+          </form>
+          {r.source_url && <form action={refreshPreview}><input type="hidden" name="id" value={r.id} /><button className="btn-quiet" type="submit">Refresh preview</button></form>}
         </section>
       )}
       <form action={updateResource} className="space-y-4 rounded-panel border border-line bg-surface p-5">
@@ -90,6 +101,8 @@ export default async function ResourcePage({ params, searchParams }: { params: P
         <label className="block text-label">Title<input name="title" defaultValue={r.title} required className="field mt-1" /></label>
         <label className="block text-label">Description<textarea name="description" rows={2} defaultValue={r.description ?? ""} className="field mt-1" /></label>
         {hasBody && <label className="block text-label">{r.kind === "link" ? "Notes about this link" : "Content"}<textarea name="body" rows={r.kind === "link" ? 3 : 12} defaultValue={r.body ?? ""} className="field mt-1 font-[inherit]" /></label>}
+        <label className="block text-label">Next action<input name="next_action" maxLength={300} defaultValue={r.next_action ?? ""} placeholder="e.g. cook this on Saturday" className="field mt-1" /></label>
+        <label className="block text-label">My takeaway<textarea name="takeaway" rows={2} maxLength={1000} defaultValue={r.takeaway ?? ""} placeholder="What did you learn or decide?" className="field mt-1" /></label>
         <label className="block text-label">Why you saved it<input name="reason" defaultValue={r.reason ?? ""} className="field mt-1" /></label>
         <label className="block text-label">Tags (comma separated)<input name="tags" defaultValue={tags} className="field mt-1" /></label>
         <div className="grid gap-3 sm:grid-cols-3">

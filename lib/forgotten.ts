@@ -14,4 +14,9 @@ export async function getForgotten(supabase: Awaited<ReturnType<typeof createCli
     .order("created_at", { ascending: true }).limit(limit);
   return { rows: (data ?? []) as Forgotten[], total: count ?? 0 };
 }
+// A plain-language reason built only from facts we know (never invented).
+export function whyShown(r: { created_at: string; last_accessed_at: string | null }, tag?: string): string {
+  const base = r.last_accessed_at ? `You last opened it ${daysAgo(r.last_accessed_at)} days ago` : `Saved ${daysAgo(r.created_at)} days ago and never opened`;
+  return `${base}${tag ? `, tagged ${tag}` : ""}.`;
+}
 export const daysAgo = (iso: string) => Math.max(1, Math.round((Date.now() - new Date(iso).getTime()) / 86_400_000));

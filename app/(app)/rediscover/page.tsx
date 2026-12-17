@@ -3,6 +3,7 @@ import { cardInfo, type CardInfo } from "@/lib/thumbs";
 import { Cover } from "@/components/pin-grid";
 import { RediscoverDeck } from "@/components/rediscover-deck";
 import { friendlyLabel } from "@/lib/labels";
+import { whyShown } from "@/lib/forgotten";
 import { SUMMARY_COLS, type Summary } from "@/lib/types";
 
 export const metadata = { title: "Rediscover" };
@@ -19,7 +20,7 @@ function Face({ r, c }: { r: Summary; c?: CardInfo }) {
         {tag && <p className="text-[10.5px] font-bold uppercase tracking-[0.1em] text-muted">{tag}</p>}
         <p className="font-display text-xl leading-snug">{r.title}</p>
         {r.description && <p className="line-clamp-3 text-meta text-muted">{r.description}</p>}
-        <p className="text-[11px] text-muted">Saved {new Date(r.created_at).toLocaleDateString()}</p>
+        <p className="text-[11px] italic text-muted">Why you&apos;re seeing this: {whyShown(r, tag)}</p>
       </div>
     </div>
   );

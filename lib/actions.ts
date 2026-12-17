@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { friendlyUrl } from "@/lib/labels";
 import { safePath } from "@/lib/safe-path";
+import { COVER_COLOR_KEYS } from "@/lib/covers";
 import { sniffImage } from "@/lib/image-sniff";
 import { fetchPageMeta, downloadImage } from "@/lib/preview";
 import { STATUS_VALUES, PROJECT_STATUS_LABEL, IDEA_LABEL, MAX_FILE_BYTES } from "@/lib/types";
@@ -119,6 +120,7 @@ export async function updateResource(formData: FormData) {
   const patch: Record<string, unknown> = {
     title: str(formData, "title").slice(0, 300) || "Untitled",
     description: opt(str(formData, "description")), reason: opt(str(formData, "reason")),
+    next_action: opt(str(formData, "next_action").slice(0, 300)), takeaway: opt(str(formData, "takeaway").slice(0, 1000)),
     review_date: isDate(review) ? review : null,
   };
   if (STATUS_VALUES.includes(status)) patch.status = status;
@@ -501,4 +503,47 @@ export async function saveSharedForm(formData: FormData) {
   const r = await saveShared({ url: str(formData, "url") });
   if (!r.ok) redirect(`/share?error=${enc(r.error)}`);
   redirect(`/added/${r.id}${r.dupe ? "?dupe=1" : ""}`);
+}
+
+// Buttons on the "worth revisiting" card on Today.
+export async function revisitHome(formData: FormData) {
+  const { supabase } = await ctx();
+  const id = str(formData, "id"), kind = str(formData, "kind");
+  if (isId(id)) {
+    const patch = kind === "useful" ? { status: "useful", last_accessed_at: new Date().toISOString() }
+      : kind === "archive" ? { status: "archived" }
+      : kind === "later" ? { dismissed_until: new Date(Date.now() + 7 * 86_400_000).toISOString() } : null;
+    if (patch) {
+      const { error } = await supabase.from("resources").update(patch).eq("id", id).neq("status", "deleted");
+      if (error) console.error("revisitHome failed", error.message);
+    }
+  }
+  revalidatePath("/");
+  redirect("/");
+}
+
+// ---- Personal covers ----
+export async function removeCover(formData: FormData) {
+  const { supabase } = await ctx();
+  const id = str(formData, "id");
+  if (!isId(id)) redirect("/library");
+  const { data } = await supabase.from("files").select("id,storage_path").eq("resource_id", id).like("mime_type", "image/%");
+  const files = (data ?? []) as { id: string; storage_path: string }[];
+  if (files.length) {
+    const rm = await supabase.storage.from("resources").remove(files.map((f) => f.storage_path));
+    if (rm.error) { console.error("cover storage delete failed", rm.error.message); redirect(`/library/${id}?error=${enc("Could not remove the cover. Try again.")}`); }
+    await supabase.from("files").delete().in("id", files.map((f) => f.id));
+  }
+  revalidatePath("/"); revalidatePath("/library"); revalidatePath(`/library/${id}`);
+  redirect(`/library/${id}?ok=${enc("Cover removed.")}`);
+}
+
+export async function setCoverColor(formData: FormData) {
+  const { supabase } = await ctx();
+  const id = str(formData, "id"), color = str(formData, "color");
+  if (!isId(id) || (color && !COVER_COLOR_KEYS.includes(color))) redirect("/library");
+  const { error } = await supabase.from("resources").update({ cover_color: color || null }).eq("id", id).neq("status", "deleted");
+  if (error) { console.error("cover colour failed", error.message); redirect(`/library/${id}?error=${enc("Could not change the colour. Try again.")}`); }
+  revalidatePath("/"); revalidatePath("/library"); revalidatePath(`/library/${id}`);
+  redirect(`/library/${id}`);
 }
