@@ -21,7 +21,7 @@ export async function middleware(request: NextRequest) {
   const { data: { user } } = await supabase.auth.getUser();
   const path = request.nextUrl.pathname;
   const isPublic = PUBLIC.some((p) => path.startsWith(p));
-  if (path === "/share" && request.method === "POST") return response; // share-target handler checks the session itself and keeps the shared link
+  if (path === "/api/share" && request.method === "POST") return response; // share-target handler checks the session itself and keeps the shared link
   if (!user && !isPublic) {
     const login = new URL("/login", request.url);
     login.searchParams.set("next", path + request.nextUrl.search);
