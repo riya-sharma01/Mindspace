@@ -35,7 +35,7 @@ export default async function Rediscover() {
   return (
     <div className="space-y-4">
       <div className="text-center"><h1 className="font-display text-3xl">Rediscover</h1><p className="text-meta text-muted">Your oldest unopened saves, one at a time.</p></div>
-      <RediscoverDeck items={rows.map((r) => ({ id: r.id, href: r.source_url ? `/go/${r.id}` : `/library/${r.id}`, external: !!r.source_url, node: <Face r={r} c={info.get(r.id)} /> }))} />
+      <RediscoverDeck items={rows.map((r) => ({ id: r.id, href: r.source_url && /^https?:\/\//i.test(r.source_url) ? r.source_url : `/library/${r.id}`, external: !!r.source_url && /^https?:\/\//i.test(r.source_url), node: <Face r={r} c={info.get(r.id)} /> }))} />
     </div>
   );
 }

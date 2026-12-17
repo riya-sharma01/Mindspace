@@ -2,6 +2,7 @@ import { notFound, redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { toggleDone, refreshPreview, updateResource, trashResource, linkResource, unlinkResource, connectResources, disconnectResources } from "@/lib/actions";
 import Link from "next/link";
+import { OpenedPing } from "@/components/opened-ping";
 import { CoverUpload } from "@/components/cover-upload";
 import { Flash } from "@/components/flash";
 import { ConfirmButton } from "@/components/confirm-button";
@@ -22,7 +23,6 @@ export default async function ResourcePage({ params, searchParams }: { params: P
   if (!data) notFound();
   const r = data as Full;
   if (r.status === "deleted") redirect("/trash");
-  await supabase.from("resources").update({ last_accessed_at: new Date().toISOString() }).eq("id", id);
 
   const file = r.kind === "file" ? r.files[0] : undefined;
   let downloadUrl: string | undefined;
@@ -67,6 +67,7 @@ export default async function ResourcePage({ params, searchParams }: { params: P
         <p className="text-meta text-muted">{KIND_LABEL[r.kind]} · added {new Date(r.created_at).toLocaleDateString()}</p>
         <h1 className="text-page">{r.title}</h1>
       </div>
+      <OpenedPing id={r.id} />
       <Flash ok={sp.ok} error={sp.error} />
       <form action={toggleDone}><input type="hidden" name="id" value={r.id} /><input type="hidden" name="back" value={`/library/${r.id}`} /><button className={r.done_at ? "btn-quiet" : "btn-primary"} type="submit">{r.done_at ? "Done ✓ (tap to undo)" : "Mark as done"}</button></form>
       {r.source_url && <p className="text-body"><a href={r.source_url} target="_blank" rel="noopener noreferrer" className="break-all text-accent underline">{r.source_url}</a></p>}

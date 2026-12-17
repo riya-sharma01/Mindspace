@@ -46,7 +46,7 @@ export function RediscoverDeck({ items }: { items: Item[] }) {
       </div>
       <div className="text-center">
         {cur.external
-          ? <a href={cur.href} target="_blank" rel="noopener noreferrer" className="btn-quiet">Open original</a>
+          ? <a href={cur.href} target="_blank" rel="noopener noreferrer" className="btn-quiet" onClick={() => { try { navigator.sendBeacon("/api/opened", cur.id); } catch { /* not critical */ } }}>Open original</a>
           : <Link href={cur.href} className="btn-quiet">Open</Link>}
       </div>
       <div className="grid grid-cols-4 gap-2">

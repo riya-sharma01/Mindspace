@@ -3,24 +3,15 @@ import { getAuth } from "@/lib/supabase/server";
 import { BY_TAG, PALS } from "@/components/pin-grid";
 
 export const metadata = { title: "Boards" };
-type Row = { tags: { name: string } | null; resources: { done_at: string | null; status: string } | null };
 const hash = (s: string) => { let h = 7; for (const c of s) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h; };
 
 export default async function Boards() {
   const { supabase } = await getAuth();
   const [{ data }, all] = await Promise.all([
-    supabase.from("resource_tags").select("tags(name),resources(done_at,status)").limit(3000),
+    supabase.rpc("board_stats"),
     supabase.from("resources").select("id", { count: "exact", head: true }).neq("status", "deleted"),
   ]);
-  const m = new Map<string, { total: number; done: number }>();
-  for (const r of (data ?? []) as unknown as Row[]) {
-    if (!r.tags || !r.resources || r.resources.status === "deleted") continue;
-    const e = m.get(r.tags.name) ?? { total: 0, done: 0 };
-    e.total++;
-    if (r.resources.done_at) e.done++;
-    m.set(r.tags.name, e);
-  }
-  const boards = [...m.entries()].sort((a, b) => b[1].total - a[1].total);
+  const boards = ((data ?? []) as { name: string; total: number; done: number }[]).map((r) => [r.name, { total: Number(r.total), done: Number(r.done) }] as [string, { total: number; done: number }]);
   return (
     <div className="mx-auto max-w-4xl space-y-5">
       <div><h1 className="font-display text-3xl">Boards</h1><p className="text-meta text-muted">Your categories, and how much you&apos;ve actually done.</p></div>

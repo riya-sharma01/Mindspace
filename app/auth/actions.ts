@@ -1,6 +1,7 @@
 "use server";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { safePath } from "@/lib/safe-path";
 
 const msg = (m: string) => encodeURIComponent(m);
 
@@ -12,7 +13,7 @@ export async function signIn(formData: FormData) {
   });
   if (error) redirect(`/login?error=${msg("Email or password is incorrect, or the email is not verified yet.")}`);
   const next = String(formData.get("next") ?? "");
-  redirect(next.startsWith("/") && !next.startsWith("//") ? next : "/");
+  redirect(safePath(next, "/"));
 }
 
 export async function signUp(formData: FormData) {

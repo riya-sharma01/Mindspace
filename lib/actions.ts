@@ -3,6 +3,8 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { friendlyUrl } from "@/lib/labels";
+import { safePath } from "@/lib/safe-path";
+import { sniffImage } from "@/lib/image-sniff";
 import { fetchPageMeta, downloadImage } from "@/lib/preview";
 import { STATUS_VALUES, PROJECT_STATUS_LABEL, IDEA_LABEL, MAX_FILE_BYTES } from "@/lib/types";
 
@@ -12,7 +14,7 @@ const str = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
 const opt = (v: string) => (v ? v : null);
 const isDate = (v: string) => /^\d{4}-\d{2}-\d{2}$/.test(v);
 const isId = (v: string) => /^[0-9a-f-]{36}$/i.test(v);
-const safeBack = (v: string, fallback: string) => (v.startsWith("/") && !v.startsWith("//") ? v : fallback);
+const safeBack = (v: string, fallback: string) => safePath(v, fallback);
 const sep = (p: string) => (p.includes("?") ? "&" : "?");
 
 async function ctx() {
@@ -54,17 +56,53 @@ export async function captureText(formData: FormData) {
   redirect(`/inbox?ok=${enc("Saved to your inbox.")}`);
 }
 
+// Read the real size and type of an uploaded object from storage. The browser's numbers are never trusted.
+async function signed(supabase: Sb, path: string) {
+  const { data } = await supabase.storage.from("resources").createSignedUrl(path, 30);
+  return data?.signedUrl ?? null;
+}
+async function statObject(supabase: Sb, path: string): Promise<{ size: number; type: string } | null> {
+  const url = await signed(supabase, path);
+  if (!url) return null;
+  try {
+    const r = await fetch(url, { method: "HEAD", signal: AbortSignal.timeout(5000) });
+    if (!r.ok) return null;
+    return { size: Number(r.headers.get("content-length") ?? 0), type: (r.headers.get("content-type") ?? "").split(";")[0] };
+  } catch { return null; }
+}
+async function firstBytes(supabase: Sb, path: string, n = 32): Promise<Uint8Array | null> {
+  const url = await signed(supabase, path);
+  if (!url) return null;
+  try {
+    const r = await fetch(url, { headers: { Range: `bytes=0-${n - 1}` }, signal: AbortSignal.timeout(5000) });
+    if (!r.ok || !r.body) return null;
+    const reader = r.body.getReader();
+    const out = new Uint8Array(n);
+    let got = 0;
+    while (got < n) { const { done, value } = await reader.read(); if (done) break; out.set(value.subarray(0, n - got), got); got += Math.min(value.length, n - got); }
+    await reader.cancel().catch(() => {});
+    return out.subarray(0, got);
+  } catch { return null; }
+}
+const removeObject = (supabase: Sb, path: string) => supabase.storage.from("resources").remove([path]);
+
 export async function createFileResource(input: { path: string; name: string; mime: string; size: number; sha256: string; reason?: string; tags?: string }):
   Promise<{ ok: boolean; error?: string; duplicateOf?: string }> {
   const { supabase, user } = await ctx();
-  if (!input.path.startsWith(`${user.id}/`) || input.size <= 0 || input.size > MAX_FILE_BYTES) return { ok: false, error: "Invalid file." };
+  if (!input.path.startsWith(`${user.id}/`) || input.path.includes("..")) return { ok: false, error: "Invalid file." };
+  const st = await statObject(supabase, input.path);
+  if (!st || st.size <= 0 || st.size > MAX_FILE_BYTES) { await removeObject(supabase, input.path); return { ok: false, error: "That file is missing or larger than 50 MB." }; }
+  if (st.type.startsWith("image/")) { // anything shown as an image must really be one
+    const head = await firstBytes(supabase, input.path);
+    if (!head || !sniffImage(head)) { await removeObject(supabase, input.path); return { ok: false, error: "That file is not a valid image." }; }
+  }
   const { data: dup } = await supabase.from("files").select("file_name").eq("sha256", input.sha256).limit(1);
   const { data: res, error } = await supabase.from("resources")
     .insert({ owner_id: user.id, kind: "file", title: input.name.slice(0, 300), status: "inbox", reason: opt((input.reason ?? "").trim()) }).select("id").single();
   if (error || !res) return { ok: false, error: "Could not save the file record." };
   const { error: fe } = await supabase.from("files").insert({
-    owner_id: user.id, resource_id: res.id, storage_path: input.path, file_name: input.name, mime_type: input.mime, size_bytes: input.size, sha256: input.sha256 });
-  if (fe) { await supabase.from("resources").delete().eq("id", res.id); return { ok: false, error: "Could not save the file record." }; }
+    owner_id: user.id, resource_id: res.id, storage_path: input.path, file_name: input.name.slice(0, 255), mime_type: st.type || null, size_bytes: st.size, sha256: /^[0-9a-f]{64}$/.test(input.sha256) ? input.sha256 : null });
+  if (fe) { console.error("files insert failed", fe.code, fe.message); await supabase.from("resources").delete().eq("id", res.id); await removeObject(supabase, input.path); return { ok: false, error: "Could not save the file record." }; }
   await setTags(supabase, user.id, res.id, input.tags ?? "");
   await log(supabase, user.id, "resource.captured", res.id);
   revalidatePath("/inbox");
@@ -98,9 +136,13 @@ export async function updateResource(formData: FormData) {
 export async function setStatus(formData: FormData) {
   const { supabase } = await ctx();
   const id = str(formData, "id"), status = str(formData, "status");
-  if (isId(id) && STATUS_VALUES.includes(status)) await supabase.from("resources").update({ status }).eq("id", id).neq("status", "deleted");
+  const back = safeBack(str(formData, "back"), "/inbox");
+  if (isId(id) && STATUS_VALUES.includes(status)) {
+    const { error } = await supabase.from("resources").update({ status }).eq("id", id).neq("status", "deleted");
+    if (error) { console.error("setStatus failed", error.message); redirect(`${back}${back.includes("?") ? "&" : "?"}error=${enc("Could not update that. Try again.")}`); }
+  }
   revalidatePath("/inbox"); revalidatePath("/library");
-  redirect(safeBack(str(formData, "back"), "/inbox"));
+  redirect(back);
 }
 
 export async function trashResource(formData: FormData) {
@@ -109,7 +151,8 @@ export async function trashResource(formData: FormData) {
   if (!isId(id)) redirect("/library");
   const { data } = await supabase.from("resources").select("status").eq("id", id).neq("status", "deleted").maybeSingle();
   if (data) {
-    await supabase.from("resources").update({ previous_status: (data as { status: string }).status, status: "deleted", deleted_at: new Date().toISOString() }).eq("id", id);
+    const { error } = await supabase.from("resources").update({ previous_status: (data as { status: string }).status, status: "deleted", deleted_at: new Date().toISOString() }).eq("id", id);
+    if (error) { console.error("trash failed", error.message); redirect(`/library/${id}?error=${enc("Could not move that to the trash. Try again.")}`); }
     await log(supabase, user.id, "resource.trashed", id);
   }
   revalidatePath("/inbox"); revalidatePath("/library"); revalidatePath("/trash"); revalidatePath("/notes");
@@ -123,7 +166,8 @@ export async function restoreResource(formData: FormData) {
     const { data } = await supabase.from("resources").select("previous_status").eq("id", id).eq("status", "deleted").maybeSingle();
     if (data) {
       const prev = (data as { previous_status: string | null }).previous_status;
-      await supabase.from("resources").update({ status: prev && STATUS_VALUES.includes(prev) ? prev : "active", deleted_at: null }).eq("id", id);
+      const { error } = await supabase.from("resources").update({ status: prev && STATUS_VALUES.includes(prev) ? prev : "active", deleted_at: null }).eq("id", id);
+      if (error) { console.error("restore failed", error.message); redirect(`/trash?error=${enc("Could not restore that. Try again.")}`); }
       await log(supabase, user.id, "resource.restored", id);
     }
   }
@@ -140,8 +184,12 @@ export async function deleteForever(formData: FormData) {
     if (r) {
       const { data: f } = await supabase.from("files").select("storage_path").eq("resource_id", id);
       const paths = ((f ?? []) as { storage_path: string }[]).map((x) => x.storage_path);
-      if (paths.length) await supabase.storage.from("resources").remove(paths);
-      await supabase.from("resources").delete().eq("id", id).eq("status", "deleted");
+      if (paths.length) {
+        const rm = await supabase.storage.from("resources").remove(paths);
+        if (rm.error) { console.error("storage delete failed", rm.error.message); redirect(`/trash?error=${enc("Could not delete the stored file. Nothing was removed; try again.")}`); }
+      }
+      const { error } = await supabase.from("resources").delete().eq("id", id).eq("status", "deleted");
+      if (error) { console.error("delete failed", error.message); redirect(`/trash?error=${enc("Could not delete that. Try again.")}`); }
       await log(supabase, user.id, "resource.deleted_permanently");
     }
   }
@@ -245,19 +293,25 @@ async function saveCore(supabase: Sb, uid: string, input: { url: string; note: s
   Promise<{ ok: boolean; id?: string; retry?: boolean; error?: string; remind?: boolean; dupe?: boolean }> {
   const u = parseUrl(input.url.match(/https?:\/\/\S+/)?.[0] ?? input.url);
   if (!u) return { ok: false, retry: false, error: "Paste a full link starting with http:// or https://." };
-  const { data: dupe } = await supabase.from("resources").select("id").eq("source_url", u.toString()).neq("status", "deleted").limit(1);
+  if (u.toString().length > 2048) return { ok: false, retry: false, error: "That link is too long to save." };
   const when = new Date(input.remind_at);
   const ms = when.getTime() - Date.now();
   const remind = !Number.isNaN(ms) && ms > -60_000 && ms < 366 * 86_400_000 ? when.toISOString() : null;
+  const note = input.note.trim().slice(0, 2000);
   const meta = await fetchMeta(u);
-  const title = (meta?.title ?? (input.note ? input.note.slice(0, 80) : friendlyUrl(u))).slice(0, 300);
-  const { data, error } = await supabase.from("resources").insert({
-    owner_id: uid, kind: "link", title, source_url: u.toString(), description: opt(input.note), status: "active", remind_at: remind }).select("id").single();
-  if (error || !data) return { ok: false, retry: true, error: "Could not save that. Try again." };
-  await setTags(supabase, uid, data.id, input.tags.join(","));
-  if (meta?.thumb) await saveThumb(supabase, uid, data.id, meta.thumb);
-  await log(supabase, uid, "resource.quick_saved", data.id);
-  return { ok: true, id: data.id, remind: !!remind, dupe: !!(dupe && dupe.length) };
+  const title = (meta?.title ?? (note ? note.slice(0, 80) : friendlyUrl(u))).slice(0, 300);
+  // One database transaction writes the resource AND its tags; saving the same link twice within 10 minutes returns the same row.
+  const { data, error } = await supabase.rpc("save_link", { p_url: u.toString(), p_title: title, p_note: note, p_tags: input.tags.flatMap((t) => t.split(",")), p_remind: remind });
+  const row = ((data ?? []) as { id: string; replayed: boolean; previously_saved: boolean }[])[0];
+  if (error || !row) {
+    console.error("save_link failed", error?.code, error?.message);
+    return { ok: false, retry: error?.code !== "22023", error: "Could not save that. Try again." };
+  }
+  if (!row.replayed) {
+    if (meta?.thumb) await saveThumb(supabase, uid, row.id, meta.thumb);
+    await log(supabase, uid, "resource.quick_saved", row.id);
+  }
+  return { ok: true, id: row.id, remind: !!remind, dupe: row.previously_saved };
 }
 
 export async function quickSave(formData: FormData) {
@@ -347,13 +401,17 @@ export async function disconnectResources(formData: FormData) {
 // ---- Cover picture for a link ----
 export async function attachCover(input: { resourceId: string; path: string; name: string; mime: string; size: number }): Promise<{ ok: boolean }> {
   const { supabase, user } = await ctx();
-  if (!isId(input.resourceId) || !input.path.startsWith(`${user.id}/`) || !input.mime.startsWith("image/") || input.size <= 0 || input.size > 10 * 1024 * 1024) return { ok: false };
+  if (!isId(input.resourceId) || !input.path.startsWith(`${user.id}/`) || input.path.includes("..")) return { ok: false };
+  const st = await statObject(supabase, input.path);
+  const head = st ? await firstBytes(supabase, input.path) : null;
+  const realType = head ? sniffImage(head) : null;
+  if (!st || st.size <= 0 || st.size > 10 * 1024 * 1024 || !realType) { await removeObject(supabase, input.path); return { ok: false }; }
   const { data: res } = await supabase.from("resources").select("id").eq("id", input.resourceId).neq("status", "deleted").maybeSingle();
   if (!res) return { ok: false };
   const { data: old } = await supabase.from("files").select("id,storage_path").eq("resource_id", input.resourceId).like("mime_type", "image/%");
   const olds = (old ?? []) as { id: string; storage_path: string }[];
-  const { error } = await supabase.from("files").insert({ owner_id: user.id, resource_id: input.resourceId, storage_path: input.path, file_name: input.name, mime_type: input.mime, size_bytes: input.size });
-  if (error) return { ok: false };
+  const { error } = await supabase.from("files").insert({ owner_id: user.id, resource_id: input.resourceId, storage_path: input.path, file_name: input.name.slice(0, 255), mime_type: realType, size_bytes: st.size });
+  if (error) { console.error("cover insert failed", error.message); await removeObject(supabase, input.path); return { ok: false }; }
   if (olds.length) {
     await supabase.storage.from("resources").remove(olds.map((o) => o.storage_path));
     await supabase.from("files").delete().in("id", olds.map((o) => o.id));
@@ -437,4 +495,10 @@ export async function rediscoverAct(id: string, kind: "keep" | "archive" | "toda
   if (kind === "today") await supabase.from("resources").update({ remind_at: new Date(Date.now() + 3 * 3_600_000).toISOString(), reminded_at: null, last_accessed_at: now }).eq("id", id).neq("status", "deleted");
   if (kind === "done") await supabase.from("resources").update({ done_at: now, last_accessed_at: now }).eq("id", id).neq("status", "deleted");
   revalidatePath("/"); revalidatePath("/boards");
+}
+
+export async function saveSharedForm(formData: FormData) {
+  const r = await saveShared({ url: str(formData, "url") });
+  if (!r.ok) redirect(`/share?error=${enc(r.error)}`);
+  redirect(`/added/${r.id}${r.dupe ? "?dupe=1" : ""}`);
 }
