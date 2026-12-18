@@ -36,10 +36,10 @@ export function Sidebar() {
         {settings && row(settings)}
       </nav>
       <svg viewBox="0 0 240 150" className="mx-4 mt-auto" aria-hidden="true">
-        <circle cx="70" cy="48" r="20" fill="#F6D5C3" />
-        <path d="M0 150V100c30-26 60-18 90-4s60 20 90-6 40-20 60-10v70z" fill="#CFC6EA" />
-        <path d="M0 150v-30c40-24 80-6 120 4s80 4 120-14v40z" fill="#9B8BCB" />
-        <path d="M160 40q6-6 12 0M176 52q5-5 10 0" stroke="#7C6BB5" fill="none" strokeWidth="1.5" strokeLinecap="round" />
+        <circle cx="70" cy="48" r="20" fill="#E9C9A6" />
+        <path d="M0 150V100c30-26 60-18 90-4s60 20 90-6 40-20 60-10v70z" fill="#DCCDAB" />
+        <path d="M0 150v-30c40-24 80-6 120 4s80 4 120-14v40z" fill="#B7A57C" />
+        <path d="M160 40q6-6 12 0M176 52q5-5 10 0" stroke="#8A7752" fill="none" strokeWidth="1.5" strokeLinecap="round" />
       </svg>
       <p className="px-7 pb-8 pt-3 font-display text-meta italic text-muted">Collect today, cherish tomorrow.</p>
     </aside>

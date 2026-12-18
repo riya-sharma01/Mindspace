@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 import { LogOut } from "lucide-react";
-import { getAuth } from "@/lib/supabase/server";
+import { getAuth, getDisplayName } from "@/lib/supabase/server";
 import { signOut } from "@/app/auth/actions";
 import { Sidebar } from "@/components/sidebar";
 import { BottomNav } from "@/components/bottom-nav";
@@ -13,13 +13,14 @@ import { Plus } from "lucide-react";
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const { user } = await getAuth();
   if (!user) redirect("/login");
+  const name = await getDisplayName();
   return (
     <div className="flex min-h-dvh w-full max-w-[100vw] overflow-x-hidden">
       <Sidebar />
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="flex h-14 items-center justify-between bg-bg px-4 pt-[env(safe-area-inset-top)] md:px-8">
           <span className="text-section md:hidden">Mindspace</span>
-          <span className="hidden text-meta text-muted md:block">{user.email}</span>
+          <span className="hidden font-hand text-xl text-accent md:block">{name ? `Hi, ${name}` : ""}</span>
           <div className="flex items-center gap-2">
             <Link href="/share" className="btn-primary hidden md:inline-flex"><Plus size={16} aria-hidden />Save something</Link>
             <ThemeToggle />

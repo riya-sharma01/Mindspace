@@ -11,7 +11,7 @@ const config: Config = {
         accent: v("accent"), "on-accent": v("on-accent"),
         success: v("success"), warning: v("warning"), danger: v("danger"),
       },
-      fontFamily: { sans: ["var(--font-inter)", "system-ui", "sans-serif"], display: ["var(--font-fraunces)", "Georgia", "serif"] },
+      fontFamily: { sans: ["var(--font-dm)", "system-ui", "sans-serif"], hand: ["var(--font-caveat)", "cursive"], display: ["var(--font-fraunces)", "Georgia", "serif"] },
       fontSize: {
         page: ["1.5rem", { lineHeight: "2rem", fontWeight: "650", letterSpacing: "-0.02em" }],
         section: ["1.125rem", { lineHeight: "1.75rem", fontWeight: "600", letterSpacing: "-0.01em" }],

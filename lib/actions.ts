@@ -547,3 +547,16 @@ export async function setCoverColor(formData: FormData) {
   revalidatePath("/"); revalidatePath("/library"); revalidatePath(`/library/${id}`);
   redirect(`/library/${id}`);
 }
+
+// ---- Name ----
+export async function saveDisplayName(formData: FormData) {
+  const { supabase, user } = await ctx();
+  const back = safePath(str(formData, "back"), "/");
+  const name = str(formData, "name").replace(/[\u0000-\u001f\u007f]/g, "").replace(/\s+/g, " ").trim().slice(0, 40);
+  const fail = (m: string) => redirect(`${back === "/" ? "/welcome" : back}?error=${enc(m)}`);
+  if (!name) fail("Please enter a name.");
+  const { error } = await supabase.from("user_settings").upsert({ user_id: user.id, display_name: name }, { onConflict: "user_id" });
+  if (error) { console.error("saveDisplayName failed", error.message); fail("Could not save your name. Try again."); }
+  revalidatePath("/", "layout");
+  redirect(back);
+}

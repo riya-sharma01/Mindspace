@@ -50,33 +50,28 @@ export function Cover({ id, height, tag, label, text, color, compact }: { id: st
   );
 }
 
-// compact: a fixed grid that fits on one screen (used on Home). Otherwise a masonry board.
+// Polaroid-style cards. compact: a fixed grid that fits on one screen (Home). Otherwise a masonry board.
 export function PinGrid({ rows, info, compact = false }: { rows: Summary[]; info: Map<string, CardInfo>; compact?: boolean }) {
   return (
-    <ul className={compact ? "grid grid-cols-2 gap-3 md:grid-cols-4" : "columns-2 gap-3 sm:columns-3 sm:gap-4 lg:columns-4 xl:columns-5"}>
+    <ul className={compact ? "grid grid-cols-2 gap-x-4 gap-y-5 md:grid-cols-4" : "columns-2 gap-x-4 sm:columns-3 lg:columns-4 xl:columns-5"}>
       {rows.map((r, i) => {
-        const c = info.get(r.id), tag = c?.tags[0], typo = !c?.thumb, label = friendlyLabel(r.source_url);
-        const showBody = !compact || !typo || !!tag;
+        const c = info.get(r.id), tag = c?.tags[0], label = friendlyLabel(r.source_url);
         return (
-          <li key={r.id} className={`rise ${compact ? `min-w-0 ${i >= 4 ? "hidden md:block" : ""}` : "mb-3 break-inside-avoid sm:mb-4"}`} style={{ animationDelay: `${Math.min(i, 10) * 40}ms` }}>
-            <div className="group relative overflow-hidden rounded-2xl bg-surface shadow-raised transition hover:-translate-y-0.5 active:scale-[.98]">
+          <li key={r.id} className={`rise ${compact ? `min-w-0 ${i >= 4 ? "hidden md:block" : ""}` : "mb-6 break-inside-avoid"}`} style={{ animationDelay: `${Math.min(i, 10) * 40}ms` }}>
+            <div className="group relative bg-white p-2 pb-2.5 shadow-[0_8px_16px_rgba(70,50,20,.18)] transition [transform:rotate(var(--r))] hover:[transform:translateY(-2px)_rotate(var(--r))]"
+              style={{ "--r": `${i % 2 ? 1.3 : -1.5}deg` } as React.CSSProperties}>
+              <span aria-hidden="true" className="absolute -top-2 left-1/2 z-10 h-4 w-12 -translate-x-1/2 -rotate-3 bg-[#D6684A]/55" />
               <ItemLink id={r.id} url={r.source_url} className="block">
                 {c?.thumb ? (
                   // eslint-disable-next-line @next/next/no-img-element
-                  <img src={c.thumb} alt="" loading="lazy" className={`w-full bg-bg object-cover ${compact ? "h-16" : ""}`} />
-                ) : <Cover id={r.id} height={compact ? 72 : undefined} tag={tag} label={label || undefined} text={r.title} color={r.cover_color} compact={compact} />}
-                {showBody && (
-                  <div className={compact ? "space-y-0.5 p-2.5" : "space-y-1 p-3.5"}>
-                    {tag && <p className="text-[10px] font-bold uppercase tracking-[0.1em] text-muted" style={KNOWN.includes(tag.toLowerCase()) ? { color: `var(--c-${tag.toLowerCase()})` } : undefined}>{tag}</p>}
-                    {!typo && <p className={`font-display leading-snug ${compact ? "line-clamp-2 text-[13px]" : "line-clamp-3 text-[15px]"}`}>{r.title}</p>}
-                    {!compact && r.description && r.description !== r.title && <p className="line-clamp-2 text-meta text-muted">{r.description}</p>}
-                    {!compact && <p className="pt-1 text-[11px] text-muted">{label || new Date(r.created_at).toLocaleDateString()}</p>}
-                  </div>
-                )}
+                  <img src={c.thumb} alt="" loading="lazy" className={`w-full bg-[#EFE7D6] object-cover ${compact ? "h-20" : "aspect-[4/3]"}`} />
+                ) : <Cover id={r.id} height={compact ? 80 : undefined} tag={tag} label={label || undefined} color={r.cover_color} compact={compact} />}
+                <p className={`mt-2 px-0.5 font-hand leading-[1.05] text-[#2A2118] ${compact ? "line-clamp-2 text-[17px]" : "line-clamp-3 text-[21px]"}`}>{r.title}</p>
+                {!compact && tag && <p className="px-0.5 pt-1 text-[10px] font-bold uppercase tracking-[0.1em] text-[#6B5C48]" style={KNOWN.includes(tag.toLowerCase()) ? { color: `var(--c-${tag.toLowerCase()})` } : undefined}>{tag}</p>}
               </ItemLink>
-              {r.done_at && <span aria-label="Done" className="absolute right-12 top-2 grid h-6 w-6 place-items-center rounded-full bg-success text-[12px] text-white shadow-sm">✓</span>}
+              {r.done_at && <span aria-label="Done" className={`absolute top-3 grid h-6 w-6 place-items-center rounded-full bg-success text-[12px] text-white shadow-sm ${r.source_url ? "right-12" : "right-3"}`}>✓</span>}
               {r.source_url && (
-                <Link href={`/library/${r.id}`} aria-label={`Details for ${r.title}`} className={`absolute right-1.5 top-1.5 grid place-items-center rounded-full bg-surface/90 text-ink shadow-raised ${compact ? "h-8 w-8" : "h-11 w-11"}`}><MoreHorizontal size={compact ? 15 : 18} /></Link>
+                <Link href={`/library/${r.id}`} aria-label={`Details for ${r.title}`} className={`absolute right-2 top-3 grid place-items-center rounded-full bg-white/90 text-[#2A2118] shadow-raised ${compact ? "h-8 w-8" : "h-11 w-11"}`}><MoreHorizontal size={compact ? 15 : 18} /></Link>
               )}
             </div>
           </li>

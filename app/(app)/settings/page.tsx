@@ -1,16 +1,22 @@
 import { createClient } from "@/lib/supabase/server";
 import { saveSettings } from "./actions";
+import { saveDisplayName } from "@/lib/actions";
 import { NotificationSetup } from "@/components/reminders";
 
 export const metadata = { title: "Settings" };
 
 export default async function Settings() {
   const supabase = await createClient();
-  const { data: s, error } = await supabase.from("user_settings").select("ai_enabled, review_cadence").single();
+  const { data: s, error } = await supabase.from("user_settings").select("ai_enabled, review_cadence, display_name").single();
   if (error || !s) return <p role="alert" className="text-danger">Settings could not be loaded. Check that migration 0001 has been applied.</p>;
   return (
     <div className="space-y-6">
       <h1 className="text-page">Settings</h1>
+      <form action={saveDisplayName} className="max-w-xl space-y-3 rounded-panel border border-line bg-surface p-6">
+        <input type="hidden" name="back" value="/settings" />
+        <label className="block text-label">Your name<input name="name" defaultValue={s.display_name ?? ""} required maxLength={40} className="field mt-1" /></label>
+        <button className="btn-primary" type="submit">Save name</button>
+      </form>
       <form action={saveSettings} className="max-w-xl space-y-6 rounded-panel border border-line bg-surface p-6">
         <label className="flex items-start gap-3">
           <input type="checkbox" name="ai_enabled" defaultChecked={s.ai_enabled} className="mt-1 h-4 w-4 accent-[var(--accent)]" />
