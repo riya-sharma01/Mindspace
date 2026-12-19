@@ -571,7 +571,12 @@ export async function saveDisplayName(formData: FormData) {
 export async function startGuest() {
   const supabase = await createClient();
   const { error } = await supabase.auth.signInAnonymously();
-  if (error) { console.error("guest sign-in failed", error.message); redirect(`/hello?error=${enc("Guest mode is not available right now. You can create a free account instead.")}`); }
+  if (error) {
+    console.error("guest sign-in failed", error.status, error.code, error.message);
+    // Say what Supabase said (these messages describe settings, never user data) so the cause is easy to find.
+    const why = `${error.message}${error.code ? ` (${error.code})` : ""}`.slice(0, 160);
+    redirect(`/hello?error=${enc(`Guest mode is not available right now: ${why}. You can create a free account instead.`)}`);
+  }
   const { data: { user } } = await supabase.auth.getUser();
   if (user) await supabase.from("user_settings").upsert({ user_id: user.id, display_name: "Guest" }, { onConflict: "user_id" });
   redirect("/");
