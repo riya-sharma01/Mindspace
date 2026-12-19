@@ -1,7 +1,7 @@
 import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
-const PUBLIC = ["/login", "/register", "/auth"];
+const PUBLIC = ["/login", "/register", "/auth", "/hello"];
 
 export async function middleware(request: NextRequest) {
   if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) {
@@ -23,6 +23,7 @@ export async function middleware(request: NextRequest) {
   const isPublic = PUBLIC.some((p) => path.startsWith(p));
   if (path === "/api/share" && request.method === "POST") return response; // share-target handler checks the session itself and keeps the shared link
   if (!user && !isPublic) {
+    if (path === "/") return NextResponse.redirect(new URL("/hello", request.url)); // visitors see what Mindspace is first
     const login = new URL("/login", request.url);
     login.searchParams.set("next", path + request.nextUrl.search);
     return NextResponse.redirect(login);

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { ResourceList } from "@/components/resource-list";
+import { Flash } from "@/components/flash";
 import { PinGrid } from "@/components/pin-grid";
 import { cardInfo } from "@/lib/thumbs";
 import { SUMMARY_COLS, STATUS_LABEL, STATUS_VALUES, KIND_LABEL, type Summary } from "@/lib/types";
@@ -38,7 +39,7 @@ export default async function Library({ searchParams }: { searchParams: Promise<
   }
   if (sp.status && STATUS_VALUES.includes(sp.status)) query = query.eq("status", sp.status);
   if (sp.kind && sp.kind in KIND_LABEL) query = query.eq("kind", sp.kind);
-  const [{ data, count }, { data: tagData }] = await Promise.all([
+  const [{ data, count, error }, { data: tagData }] = await Promise.all([
     query.order("created_at", { ascending: false }).range((page - 1) * PAGE, page * PAGE - 1),
     supabase.from("tags").select("name").order("name").limit(40),
   ]);
@@ -68,6 +69,7 @@ export default async function Library({ searchParams }: { searchParams: Promise<
           ))}
         </nav>
       )}
+      {error && <Flash error="Your saves could not be loaded. Check your connection and refresh." />}
       <form className="grid gap-3 sm:grid-cols-4" role="search">
         <input name="q" defaultValue={sp.q ?? ""} className="field sm:col-span-2" placeholder="Search notes, links, tags and titles" aria-label="Search library" />
         <select name="status" defaultValue={sp.status ?? ""} className="field" aria-label="Status"><option value="">Any status</option>{STATUS_VALUES.map((s) => <option key={s} value={s}>{STATUS_LABEL[s]}</option>)}</select>

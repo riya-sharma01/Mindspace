@@ -23,7 +23,7 @@ async function makeCover(file: File, focus: Focus): Promise<Blob> {
 }
 
 // Add or replace a personal cover: pick a screenshot or photo, choose the crop, preview it, then save.
-export function CoverPicker({ resourceId, hasCover }: { resourceId: string; hasCover: boolean }) {
+function CoverPickerInner({ resourceId, hasCover }: { resourceId: string; hasCover: boolean }) {
   const router = useRouter();
   const [file, setFile] = useState<File | null>(null);
   const [focus, setFocus] = useState<Focus>("center");
@@ -93,4 +93,9 @@ export function CoverPicker({ resourceId, hasCover }: { resourceId: string; hasC
       {msg && <p role="status" className="text-meta text-muted">{msg}</p>}
     </div>
   );
+}
+
+export function CoverPicker({ resourceId, hasCover, disabled }: { resourceId: string; hasCover: boolean; disabled?: boolean }) {
+  if (disabled) return <p className="text-meta text-muted">Picture covers need a free account. You can still pick a cover colour.</p>;
+  return <CoverPickerInner resourceId={resourceId} hasCover={hasCover} />;
 }

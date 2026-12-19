@@ -23,7 +23,7 @@ function Today({ reminders, actions, limit, now }: { reminders: Rem[]; actions: 
     ...actions.filter((a) => !remIds.has(a.id)).map((a) => ({ kind: "act" as const, ...a })),
   ].slice(0, limit);
   if (!entries.length) return null;
-  const btn = "rounded-full px-2 py-2 text-[11px] font-bold underline underline-offset-2";
+  const btn = "min-h-[44px] rounded-full px-2.5 text-[11px] font-bold underline underline-offset-2";
   return (
     <section aria-labelledby="today" className="shrink-0 -rotate-1 bg-[#FFE7A0] px-4 py-3 text-[#2A2118] shadow-[0_8px_14px_rgba(70,50,20,.16)]">
       <h2 id="today" className="mb-1 text-[11px] font-bold uppercase tracking-[0.14em]">Today</h2>
@@ -57,7 +57,7 @@ function Today({ reminders, actions, limit, now }: { reminders: Rem[]; actions: 
 // One saved thing worth another look, with the reason it is shown.
 function Revisit({ row, c }: { row: Forgotten; c?: CardInfo }) {
   const tag = c?.tags[0];
-  const sm = "rounded-full px-2.5 py-2 text-[12px] hover:bg-bg";
+  const sm = "inline-flex min-h-[44px] items-center rounded-full px-2.5 text-[12px] hover:bg-bg";
   return (
     <section aria-labelledby="rv" className="shrink-0 rounded-md border-[1.5px] border-dashed border-[#C9B896] bg-surface px-3.5 py-3">
       <h2 id="rv" className="sr-only">Worth another look</h2>
@@ -82,7 +82,7 @@ function Revisit({ row, c }: { row: Forgotten; c?: CardInfo }) {
 export default async function Home({ searchParams }: { searchParams: Promise<{ ok?: string }> }) {
   const sp = await searchParams;
   const { supabase } = await getAuth();
-  const [name, { data: r }, { data: s }, forgottenRes, { data: tg }, { data: ac }] = await Promise.all([
+  const [name, { data: r, error: er }, { data: s, error: es }, forgottenRes, { data: tg }, { data: ac, error: ea }] = await Promise.all([
     getDisplayName(),
     supabase.from("resources").select("id,title,remind_at,source_url").not("remind_at", "is", null).neq("status", "deleted").order("remind_at").limit(8),
     supabase.from("resources").select(SUMMARY_COLS).neq("status", "deleted").order("created_at", { ascending: false }).limit(8),
@@ -102,8 +102,8 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ o
   return (
     // One screen: everything on Home fits the window, so there is nothing to scroll.
     <div className="mx-auto h-[calc(100dvh-3.5rem-1.5rem-6rem)] max-w-6xl overflow-hidden md:grid md:h-[calc(100dvh-3.5rem-3rem)] md:grid-cols-[1fr_21rem] md:gap-6">
-      <section className="flex h-full min-h-0 flex-col gap-3 overflow-hidden">
-        <Flash ok={sp.ok} />
+      <section className="flex h-full min-h-0 flex-col gap-3 overflow-y-auto md:overflow-hidden">
+        <Flash ok={sp.ok} error={er || es || ea ? "Some of your saves could not be loaded. Check your connection and refresh." : undefined} />
         <header className="shrink-0"><Greeting name={name} /></header>
         <form action="/library" role="search" className="relative shrink-0">
           <Search size={17} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted" aria-hidden />
@@ -117,7 +117,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ o
         )}
         <div className="md:hidden"><Today reminders={reminders} actions={actions} limit={2} now={now} /></div>
         {revisit && <Revisit row={revisit} c={info.get(revisit.id)} />}
-        <div className={`min-h-0 flex-1 overflow-hidden ${busy ? "hidden md:block" : ""}`}>
+        <div className={`shrink-0 md:min-h-0 md:flex-1 md:overflow-hidden ${busy ? "hidden md:block" : ""}`}>
           {recent.length === 0
             ? <p className="rounded-2xl border border-dashed border-line bg-surface p-4 text-meta text-muted">Nothing saved yet. Tap the plus, paste a link, and it shows up here.</p>
             : <PinGrid rows={recent} info={info} compact />}

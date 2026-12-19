@@ -5,6 +5,7 @@ import { signOut } from "@/app/auth/actions";
 import { Sidebar } from "@/components/sidebar";
 import { BottomNav } from "@/components/bottom-nav";
 import { ThemeToggle } from "@/components/theme";
+import { ConfirmButton } from "@/components/confirm-button";
 import { ReminderWatcher } from "@/components/reminders";
 import { OfflineSync } from "@/components/offline-sync";
 import Link from "next/link";
@@ -24,9 +25,19 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           <div className="flex items-center gap-2">
             <Link href="/share" className="btn-primary hidden md:inline-flex"><Plus size={16} aria-hidden />Save something</Link>
             <ThemeToggle />
-            <form action={signOut}><button className="btn-quiet" type="submit"><LogOut size={16} />Sign out</button></form>
+            <form action={signOut}>
+              {user.is_anonymous
+                ? <ConfirmButton message="Signing out ends your guest session and these saves cannot be recovered. Create an account first to keep them. Sign out anyway?"><LogOut size={16} />Sign out</ConfirmButton>
+                : <button className="btn-quiet" type="submit"><LogOut size={16} />Sign out</button>}
+            </form>
           </div>
         </header>
+        {user.is_anonymous && (
+          <div role="status" className="bg-tint px-4 py-2 text-center text-meta">
+            You&apos;re using a guest account: up to 25 saves, no uploads, removed after 14 days.{" "}
+            <Link href="/upgrade" className="font-medium text-accent underline">Create an account to keep everything</Link>
+          </div>
+        )}
         <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 pb-24 md:px-8 md:pb-10">{children}</main>
       </div>
       <ReminderWatcher />

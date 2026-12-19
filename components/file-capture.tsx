@@ -36,7 +36,7 @@ export function FileCapture() {
         const path = `${user.id}/${crypto.randomUUID()}-${f.name.replace(/[^\w.\-]+/g, "_")}`;
         const mime = f.type || (f.name.toLowerCase().endsWith(".md") ? "text/markdown" : "application/octet-stream");
         const up = await supabase.storage.from("resources").upload(path, f, { contentType: mime });
-        if (up.error) throw new Error(up.error.message);
+        if (up.error) throw new Error(/row-level security/i.test(up.error.message) ? "File uploads need a free account." : up.error.message);
         const res = await createFileResource({ path, name: f.name, mime, size: f.size, sha256: hash, reason, tags });
         if (!res.ok) { await supabase.storage.from("resources").remove([path]); throw new Error(res.error ?? "Could not save."); }
         patch(i, { state: "saved", note: res.duplicateOf ? `Possible duplicate of "${res.duplicateOf}". Both are kept.` : undefined });

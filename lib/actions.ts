@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { friendlyUrl } from "@/lib/labels";
 import { safePath } from "@/lib/safe-path";
+import { parseRemindAt } from "@/lib/remind";
 import { COVER_COLOR_KEYS } from "@/lib/covers";
 import { sniffImage } from "@/lib/image-sniff";
 import { fetchPageMeta, downloadImage } from "@/lib/preview";
@@ -123,6 +124,12 @@ export async function updateResource(formData: FormData) {
     next_action: opt(str(formData, "next_action").slice(0, 300)), takeaway: opt(str(formData, "takeaway").slice(0, 1000)),
     review_date: isDate(review) ? review : null,
   };
+  const remindRaw = str(formData, "remind_at");
+  if (remindRaw) {
+    const r = parseRemindAt(remindRaw);
+    if (!r) redirect(`/library/${id}?error=${enc("Choose a reminder time from now up to a year ahead.")}`);
+    patch.remind_at = r; patch.reminded_at = null; patch.reminder_attempts = 0; patch.reminder_claimed_at = null;
+  } else if (str(formData, "clear_remind") === "1") { patch.remind_at = null; patch.reminded_at = null; }
   if (STATUS_VALUES.includes(status)) patch.status = status;
   if (["low", "normal", "high"].includes(priority)) patch.priority = priority;
   if (idea in IDEA_LABEL) patch.idea_status = idea;
@@ -296,15 +303,14 @@ async function saveCore(supabase: Sb, uid: string, input: { url: string; note: s
   const u = parseUrl(input.url.match(/https?:\/\/\S+/)?.[0] ?? input.url);
   if (!u) return { ok: false, retry: false, error: "Paste a full link starting with http:// or https://." };
   if (u.toString().length > 2048) return { ok: false, retry: false, error: "That link is too long to save." };
-  const when = new Date(input.remind_at);
-  const ms = when.getTime() - Date.now();
-  const remind = !Number.isNaN(ms) && ms > -60_000 && ms < 366 * 86_400_000 ? when.toISOString() : null;
+  const remind = parseRemindAt(input.remind_at);
   const note = input.note.trim().slice(0, 2000);
   const meta = await fetchMeta(u);
   const title = (meta?.title ?? (note ? note.slice(0, 80) : friendlyUrl(u))).slice(0, 300);
   // One database transaction writes the resource AND its tags; saving the same link twice within 10 minutes returns the same row.
   const { data, error } = await supabase.rpc("save_link", { p_url: u.toString(), p_title: title, p_note: note, p_tags: input.tags.flatMap((t) => t.split(",")), p_remind: remind });
   const row = ((data ?? []) as { id: string; replayed: boolean; previously_saved: boolean }[])[0];
+  if (error?.message?.includes("guest_limit")) return { ok: false, retry: false, error: "You've reached the guest limit of 25 saves. Create a free account to keep saving." };
   if (error || !row) {
     console.error("save_link failed", error?.code, error?.message);
     return { ok: false, retry: error?.code !== "22023", error: "Could not save that. Try again." };
@@ -460,8 +466,8 @@ export async function addDetails(formData: FormData) {
   const { data } = await supabase.from("resources").select("title,source_url").eq("id", id).neq("status", "deleted").maybeSingle();
   const row = data as { title: string; source_url: string | null } | null;
   if (!row) redirect("/");
-  const note = str(formData, "note"), when = new Date(str(formData, "remind_at")), ms = when.getTime() - Date.now();
-  const remind = !Number.isNaN(ms) && ms > -60_000 && ms < 366 * 86_400_000 ? when.toISOString() : null;
+  const note = str(formData, "note");
+  const remind = parseRemindAt(str(formData, "remind_at"));
   const patch: Record<string, unknown> = {};
   if (note) {
     patch.description = note.slice(0, 500);
@@ -559,4 +565,27 @@ export async function saveDisplayName(formData: FormData) {
   if (error) { console.error("saveDisplayName failed", error.message); fail("Could not save your name. Try again."); }
   revalidatePath("/", "layout");
   redirect(back);
+}
+
+// ---- Guest accounts ----
+export async function startGuest() {
+  const supabase = await createClient();
+  const { error } = await supabase.auth.signInAnonymously();
+  if (error) { console.error("guest sign-in failed", error.message); redirect(`/hello?error=${enc("Guest mode is not available right now. You can create a free account instead.")}`); }
+  const { data: { user } } = await supabase.auth.getUser();
+  if (user) await supabase.from("user_settings").upsert({ user_id: user.id, display_name: "Guest" }, { onConflict: "user_id" });
+  redirect("/");
+}
+
+// Turns the guest account into a real one in place, so every save is kept.
+export async function upgradeGuest(formData: FormData) {
+  const { supabase, user } = await ctx();
+  if (!user.is_anonymous) redirect("/");
+  const email = str(formData, "email").toLowerCase(), password = String(formData.get("password") ?? "");
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) redirect(`/upgrade?error=${enc("Enter a valid email address.")}`);
+  if (password.length < 10) redirect(`/upgrade?error=${enc("Use a password of at least 10 characters.")}`);
+  const { error } = await supabase.auth.updateUser({ email, password }, { emailRedirectTo: `${process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000"}/auth/callback` });
+  if (error) redirect(`/upgrade?error=${enc(error.message)}`);
+  await supabase.from("user_settings").update({ display_name: null }).eq("user_id", user.id); // asks for a real name next
+  redirect(`/upgrade?ok=${enc("Almost done. Open the email we sent and confirm it. Your saves are kept.")}`);
 }

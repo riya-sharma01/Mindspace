@@ -12,7 +12,7 @@ export default async function Added({ params, searchParams }: { params: Promise<
   const { id } = await params;
   const sp = await searchParams;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
-  const { supabase } = await getAuth();
+  const { supabase, user } = await getAuth();
   const { data } = await supabase.from("resources").select("id,kind,title,source_url").eq("id", id).neq("status", "deleted").maybeSingle();
   if (!data) notFound();
   const r = data as { id: string; kind: string; title: string; source_url: string | null };
@@ -37,7 +37,7 @@ export default async function Added({ params, searchParams }: { params: Promise<
         <div className="rise rounded-3xl bg-surface p-4 shadow-raised" style={{ animationDelay: "120ms" }}>
           <h2 className="mb-1 font-display text-lg">Make it easy to find</h2>
           <p className="mb-3 text-meta text-muted">{noPreview ? "This site doesn't share a picture. Screenshot the video, then add it here as the cover." : "No picture was available for this link. Add your own if you like."}</p>
-          <CoverPicker resourceId={r.id} hasCover={false} />
+          <CoverPicker resourceId={r.id} hasCover={false} disabled={!!user?.is_anonymous} />
         </div>
       )}
       <div className="rise rounded-3xl bg-surface p-4 shadow-raised" style={{ animationDelay: "160ms" }}>

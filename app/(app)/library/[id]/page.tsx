@@ -1,7 +1,8 @@
 import { notFound, redirect } from "next/navigation";
-import { createClient } from "@/lib/supabase/server";
+import { createClient, getAuth } from "@/lib/supabase/server";
 import { setCoverColor, toggleDone, refreshPreview, updateResource, trashResource, linkResource, unlinkResource, connectResources, disconnectResources } from "@/lib/actions";
 import Link from "next/link";
+import { ReminderField } from "@/components/reminder-field";
 import { OpenedPing } from "@/components/opened-ping";
 import { CoverPicker } from "@/components/cover-picker";
 import { COVER_COLORS, COVER_COLOR_KEYS } from "@/lib/covers";
@@ -20,6 +21,7 @@ export default async function ResourcePage({ params, searchParams }: { params: P
   const sp = await searchParams;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   const supabase = await createClient();
+  const guest = !!(await getAuth()).user?.is_anonymous;
   const { data } = await supabase.from("resources").select("*, files(*), resource_tags(tags(name)), project_resources(projects(id,title))").eq("id", id).maybeSingle();
   if (!data) notFound();
   const r = data as Full;
@@ -83,7 +85,7 @@ export default async function ResourcePage({ params, searchParams }: { params: P
         <section className="space-y-3 rounded-panel border border-line bg-surface p-5" aria-labelledby="cov">
           <h2 id="cov" className="text-section">Cover</h2>
           <p className="text-meta text-muted">Make this easy to spot among your saves. Add a screenshot or picture, or pick a colour for the cover card.</p>
-          <CoverPicker resourceId={r.id} hasCover={hasCover} />
+          <CoverPicker resourceId={r.id} hasCover={hasCover} disabled={guest} />
           <form action={setCoverColor} className="flex flex-wrap items-center gap-2">
             <input type="hidden" name="id" value={r.id} />
             <span className="text-meta text-muted">Colour</span>
@@ -101,6 +103,7 @@ export default async function ResourcePage({ params, searchParams }: { params: P
         <label className="block text-label">Title<input name="title" defaultValue={r.title} required className="field mt-1" /></label>
         <label className="block text-label">Description<textarea name="description" rows={2} defaultValue={r.description ?? ""} className="field mt-1" /></label>
         {hasBody && <label className="block text-label">{r.kind === "link" ? "Notes about this link" : "Content"}<textarea name="body" rows={r.kind === "link" ? 3 : 12} defaultValue={r.body ?? ""} className="field mt-1 font-[inherit]" /></label>}
+        <ReminderField initial={r.remind_at} />
         <label className="block text-label">Next action<input name="next_action" maxLength={300} defaultValue={r.next_action ?? ""} placeholder="e.g. cook this on Saturday" className="field mt-1" /></label>
         <label className="block text-label">My takeaway<textarea name="takeaway" rows={2} maxLength={1000} defaultValue={r.takeaway ?? ""} placeholder="What did you learn or decide?" className="field mt-1" /></label>
         <label className="block text-label">Why you saved it<input name="reason" defaultValue={r.reason ?? ""} className="field mt-1" /></label>
