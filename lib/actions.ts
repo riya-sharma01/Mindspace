@@ -8,7 +8,7 @@ import { parseRemindAt } from "@/lib/remind";
 import { COVER_COLOR_KEYS } from "@/lib/covers";
 import { sniffImage } from "@/lib/image-sniff";
 import { fetchPageMeta, downloadImage } from "@/lib/preview";
-import { STATUS_VALUES, PROJECT_STATUS_LABEL, IDEA_LABEL, MAX_FILE_BYTES } from "@/lib/types";
+import { STATUS_VALUES, IDEA_LABEL } from "@/lib/types";
 
 type Sb = Awaited<ReturnType<typeof createClient>>;
 const enc = encodeURIComponent;
@@ -38,25 +38,6 @@ async function setTags(supabase: Sb, uid: string, rid: string, raw: string) {
 }
 function parseUrl(s: string): URL | null { try { const u = new URL(s); return ["http:", "https:"].includes(u.protocol) ? u : null; } catch { return null; } }
 
-// ---- Capture ----
-export async function captureText(formData: FormData) {
-  const { supabase, user } = await ctx();
-  const url = str(formData, "url"), text = str(formData, "text"), title = str(formData, "title");
-  let row: Record<string, unknown>;
-  if (url) {
-    const u = parseUrl(url);
-    if (!u) redirect(`/inbox?error=${enc("Enter a full link starting with http:// or https://.")}`);
-    row = { kind: "link", title: (title || u.hostname).slice(0, 300), source_url: u.toString(), body: opt(text) };
-  } else if (text) {
-    row = { kind: "snippet", title: (title || text.slice(0, 60)).slice(0, 300), body: text };
-  } else redirect(`/inbox?error=${enc("Add a link or some text to save.")}`);
-  const { data, error } = await supabase.from("resources").insert({ ...row, owner_id: user.id, status: "inbox", reason: opt(str(formData, "reason")) }).select("id").single();
-  if (error || !data) redirect(`/inbox?error=${enc("Could not save that. Try again.")}`);
-  await setTags(supabase, user.id, data.id, str(formData, "tags"));
-  await log(supabase, user.id, "resource.captured", data.id);
-  revalidatePath("/inbox");
-  redirect(`/inbox?ok=${enc("Saved to your inbox.")}`);
-}
 
 // Read the real size and type of an uploaded object from storage. The browser's numbers are never trusted.
 async function signed(supabase: Sb, path: string) {
@@ -88,29 +69,6 @@ async function firstBytes(supabase: Sb, path: string, n = 32): Promise<Uint8Arra
 }
 const removeObject = (supabase: Sb, path: string) => supabase.storage.from("resources").remove([path]);
 
-export async function createFileResource(input: { path: string; name: string; mime: string; size: number; sha256: string; reason?: string; tags?: string }):
-  Promise<{ ok: boolean; error?: string; duplicateOf?: string }> {
-  const { supabase, user } = await ctx();
-  if (!input.path.startsWith(`${user.id}/`) || input.path.includes("..")) return { ok: false, error: "Invalid file." };
-  const st = await statObject(supabase, input.path);
-  if (!st || st.size <= 0 || st.size > MAX_FILE_BYTES) { await removeObject(supabase, input.path); return { ok: false, error: "That file is missing or larger than 50 MB." }; }
-  if (st.type.startsWith("image/")) { // anything shown as an image must really be one
-    const head = await firstBytes(supabase, input.path);
-    if (!head || !sniffImage(head)) { await removeObject(supabase, input.path); return { ok: false, error: "That file is not a valid image." }; }
-  }
-  const { data: dup } = await supabase.from("files").select("file_name").eq("sha256", input.sha256).limit(1);
-  const { data: res, error } = await supabase.from("resources")
-    .insert({ owner_id: user.id, kind: "file", title: input.name.slice(0, 300), status: "inbox", reason: opt((input.reason ?? "").trim()) }).select("id").single();
-  if (error || !res) return { ok: false, error: "Could not save the file record." };
-  const { error: fe } = await supabase.from("files").insert({
-    owner_id: user.id, resource_id: res.id, storage_path: input.path, file_name: input.name.slice(0, 255), mime_type: st.type || null, size_bytes: st.size, sha256: /^[0-9a-f]{64}$/.test(input.sha256) ? input.sha256 : null });
-  if (fe) { console.error("files insert failed", fe.code, fe.message); await supabase.from("resources").delete().eq("id", res.id); await removeObject(supabase, input.path); return { ok: false, error: "Could not save the file record." }; }
-  await setTags(supabase, user.id, res.id, input.tags ?? "");
-  await log(supabase, user.id, "resource.captured", res.id);
-  revalidatePath("/inbox");
-  const d = (dup ?? []) as { file_name: string }[];
-  return { ok: true, duplicateOf: d[0]?.file_name };
-}
 
 // ---- Resources ----
 export async function updateResource(formData: FormData) {
@@ -138,19 +96,18 @@ export async function updateResource(formData: FormData) {
   if (error) redirect(`/library/${id}?error=${enc("Could not save changes.")}`);
   await setTags(supabase, user.id, id, str(formData, "tags"));
   await log(supabase, user.id, "resource.updated", id);
-  revalidatePath("/library"); revalidatePath("/inbox"); revalidatePath("/notes");
-  redirect(`/library/${id}?ok=${enc("Changes saved.")}`);
+  revalidatePath("/library");   redirect(`/library/${id}?ok=${enc("Changes saved.")}`);
 }
 
 export async function setStatus(formData: FormData) {
   const { supabase } = await ctx();
   const id = str(formData, "id"), status = str(formData, "status");
-  const back = safeBack(str(formData, "back"), "/inbox");
+  const back = safeBack(str(formData, "back"), "/library");
   if (isId(id) && STATUS_VALUES.includes(status)) {
     const { error } = await supabase.from("resources").update({ status }).eq("id", id).neq("status", "deleted");
     if (error) { console.error("setStatus failed", error.message); redirect(`${back}${back.includes("?") ? "&" : "?"}error=${enc("Could not update that. Try again.")}`); }
   }
-  revalidatePath("/inbox"); revalidatePath("/library");
+  revalidatePath("/library");
   redirect(back);
 }
 
@@ -164,8 +121,7 @@ export async function trashResource(formData: FormData) {
     if (error) { console.error("trash failed", error.message); redirect(`/library/${id}?error=${enc("Could not move that to the trash. Try again.")}`); }
     await log(supabase, user.id, "resource.trashed", id);
   }
-  revalidatePath("/inbox"); revalidatePath("/library"); revalidatePath("/trash"); revalidatePath("/notes");
-  redirect(`/trash?ok=${enc("Moved to trash. You can restore it here.")}`);
+  revalidatePath("/library"); revalidatePath("/trash");   redirect(`/trash?ok=${enc("Moved to trash. You can restore it here.")}`);
 }
 
 export async function restoreResource(formData: FormData) {
@@ -180,8 +136,7 @@ export async function restoreResource(formData: FormData) {
       await log(supabase, user.id, "resource.restored", id);
     }
   }
-  revalidatePath("/trash"); revalidatePath("/library"); revalidatePath("/inbox");
-  redirect(`/trash?ok=${enc("Restored.")}`);
+  revalidatePath("/trash"); revalidatePath("/library");   redirect(`/trash?ok=${enc("Restored.")}`);
 }
 
 // Permanent deletion works only on items already in the trash, and the UI asks for confirmation first.
@@ -206,54 +161,10 @@ export async function deleteForever(formData: FormData) {
   redirect(`/trash?ok=${enc("Deleted permanently.")}`);
 }
 
-// ---- Notes & ideas ----
-export async function createNote(formData: FormData) {
-  const { supabase, user } = await ctx();
-  const kind = str(formData, "kind") === "idea" ? "idea" : "note";
-  const { data, error } = await supabase.from("resources").insert({
-    owner_id: user.id, kind, title: str(formData, "title").slice(0, 300) || (kind === "idea" ? "Untitled idea" : "Untitled note"),
-    status: "active", idea_status: kind === "idea" ? "raw" : null }).select("id").single();
-  if (error || !data) redirect(`/notes?error=${enc("Could not create that.")}`);
-  await log(supabase, user.id, "resource.created", data.id);
-  redirect(`/library/${data.id}`);
-}
 
-// ---- Projects ----
-export async function createProject(formData: FormData) {
-  const { supabase, user } = await ctx();
-  const title = str(formData, "title");
-  if (!title) redirect(`/projects?error=${enc("Give the project a title.")}`);
-  const { data, error } = await supabase.from("projects").insert({ owner_id: user.id, title: title.slice(0, 200), description: opt(str(formData, "description")) }).select("id").single();
-  if (error || !data) redirect(`/projects?error=${enc("Could not create the project.")}`);
-  redirect(`/projects/${data.id}`);
-}
 
-export async function updateProject(formData: FormData) {
-  const { supabase } = await ctx();
-  const id = str(formData, "id"), status = str(formData, "status"), target = str(formData, "target_date");
-  if (!isId(id)) redirect("/projects");
-  await supabase.from("projects").update({
-    title: str(formData, "title").slice(0, 200) || "Untitled project", description: opt(str(formData, "description")), objectives: opt(str(formData, "objectives")),
-    status: status in PROJECT_STATUS_LABEL ? status : "planning", target_date: isDate(target) ? target : null }).eq("id", id);
-  revalidatePath("/projects");
-  redirect(`/projects/${id}?ok=${enc("Project saved.")}`);
-}
 
-export async function linkResource(formData: FormData) {
-  const { supabase, user } = await ctx();
-  const pid = str(formData, "project_id"), rid = str(formData, "resource_id"), back = safeBack(str(formData, "back"), "/projects");
-  if (isId(pid) && isId(rid)) await supabase.from("project_resources").upsert({ project_id: pid, resource_id: rid, owner_id: user.id }, { onConflict: "project_id,resource_id", ignoreDuplicates: true });
-  revalidatePath(back);
-  redirect(`${back}${sep(back)}ok=${enc("Added to project.")}`);
-}
 
-export async function unlinkResource(formData: FormData) {
-  const { supabase } = await ctx();
-  const pid = str(formData, "project_id"), rid = str(formData, "resource_id"), back = safeBack(str(formData, "back"), "/projects");
-  if (isId(pid) && isId(rid)) await supabase.from("project_resources").delete().eq("project_id", pid).eq("resource_id", rid);
-  revalidatePath(back);
-  redirect(`${back}${sep(back)}ok=${enc("Removed from project. The resource itself is untouched.")}`);
-}
 
 // ---- Quick save and reminders ----
 // Official "oEmbed" preview feeds (fixed addresses), then the page's own preview tags as a fallback.
@@ -371,40 +282,9 @@ export async function savePushSubscription(input: { endpoint: string; p256dh: st
   await supabase.from("push_subscriptions").upsert({ owner_id: user.id, endpoint: input.endpoint, p256dh: input.p256dh, auth: input.auth }, { onConflict: "endpoint" });
 }
 
-// ---- Review ----
-export async function markStillUseful(formData: FormData) {
-  const { supabase } = await ctx();
-  const id = str(formData, "id");
-  if (isId(id)) await supabase.from("resources").update({ last_accessed_at: new Date().toISOString(), status: "useful" }).eq("id", id).neq("status", "deleted");
-  revalidatePath("/review"); revalidatePath("/");
-  redirect("/review");
-}
 
-export async function notNow(formData: FormData) {
-  const { supabase } = await ctx();
-  const id = str(formData, "id");
-  if (isId(id)) await supabase.from("resources").update({ dismissed_until: new Date(Date.now() + 30 * 86_400_000).toISOString() }).eq("id", id);
-  revalidatePath("/review"); revalidatePath("/");
-  redirect("/review");
-}
 
-// ---- Connections ----
-export async function connectResources(formData: FormData) {
-  const { supabase, user } = await ctx();
-  const from = str(formData, "from_id"), to = str(formData, "to_id");
-  if (isId(from) && isId(to) && from !== to) {
-    await supabase.from("resource_relationships").upsert({ owner_id: user.id, from_id: from, to_id: to }, { onConflict: "from_id,to_id", ignoreDuplicates: true });
-  }
-  revalidatePath(`/library/${from}`);
-  redirect(`/library/${from}?ok=${enc("Connected.")}`);
-}
 
-export async function disconnectResources(formData: FormData) {
-  const { supabase } = await ctx();
-  const id = str(formData, "id"), back = str(formData, "back");
-  if (isId(id)) await supabase.from("resource_relationships").delete().eq("id", id);
-  redirect(`/library/${isId(back) ? back : ""}?ok=${enc("Connection removed. Both items are untouched.")}`);
-}
 
 // ---- Cover picture for a link ----
 export async function attachCover(input: { resourceId: string; path: string; name: string; mime: string; size: number }): Promise<{ ok: boolean }> {
@@ -568,9 +448,11 @@ export async function saveDisplayName(formData: FormData) {
 }
 
 // ---- Guest accounts ----
-export async function startGuest() {
+export async function startGuest(formData: FormData) {
   const supabase = await createClient();
-  const { error } = await supabase.auth.signInAnonymously();
+  const captchaToken = String(formData.get("cf-turnstile-response") ?? "") || undefined;
+  const { error } = await supabase.auth.signInAnonymously({ options: { captchaToken } });
+  if (error && /captcha/i.test(error.message)) redirect(`/hello?error=${enc("Please wait for the security check to finish, then try again.")}`);
   if (error) {
     console.error("guest sign-in failed", error.status, error.code, error.message);
     // Say what Supabase said (these messages describe settings, never user data) so the cause is easy to find.

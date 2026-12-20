@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { signIn } from "@/app/auth/actions";
 import { startGuest } from "@/lib/actions";
+import { TurnstileBox } from "@/components/turnstile";
 
 export const metadata = { title: "Sign in" };
 
@@ -15,9 +16,10 @@ export default async function Login({ searchParams }: { searchParams: Promise<{ 
         <input type="hidden" name="next" value={next ?? ""} />
         <label className="block text-label">Email<input name="email" type="email" required autoComplete="email" className="field mt-1" /></label>
         <label className="block text-label">Password<input name="password" type="password" required autoComplete="current-password" className="field mt-1" /></label>
+        <TurnstileBox />
         <button className="btn-primary w-full" type="submit">Sign in</button>
       </form>
-      <form action={startGuest} className="mt-4"><button className="btn-quiet w-full" type="submit">Try as a guest</button></form>
+      <form action={startGuest} className="mt-4 space-y-2"><TurnstileBox /><button className="btn-quiet w-full" type="submit">Try as a guest</button></form>
       <p className="mt-6 text-meta text-muted">New here? <Link href="/register" className="text-accent underline">Create an account</Link></p>
     </main>
   );

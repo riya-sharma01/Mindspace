@@ -12,6 +12,4 @@ export type Project = { id: string; title: string; description: string | null; o
 export const STATUS_LABEL: Record<string, string> = { inbox: "Inbox", active: "Active", useful: "Useful", needs_review: "Needs review", archived: "Archived", expired: "Expired", deleted: "Deleted" };
 export const STATUS_VALUES = ["inbox", "active", "useful", "needs_review", "archived", "expired"];
 export const KIND_LABEL: Record<Kind, string> = { file: "File", link: "Link", snippet: "Snippet", note: "Note", idea: "Idea" };
-export const PROJECT_STATUS_LABEL: Record<string, string> = { planning: "Planning", active: "Active", on_hold: "On hold", completed: "Completed", archived: "Archived" };
 export const IDEA_LABEL: Record<string, string> = { raw: "Raw idea", exploring: "Exploring", developing: "Developing", ready: "Ready to execute", implemented: "Implemented", abandoned: "Abandoned" };
-export const MAX_FILE_BYTES = 50 * 1024 * 1024;

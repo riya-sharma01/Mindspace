@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { startGuest } from "@/lib/actions";
 import { Flash } from "@/components/flash";
+import { TurnstileBox } from "@/components/turnstile";
 
 export const metadata = { title: "Mindspace: save what you find, then actually use it" };
 
@@ -28,7 +29,7 @@ export default async function Hello({ searchParams }: { searchParams: Promise<{ 
         <p className="max-w-prose text-body text-muted">Mindspace is a private place for the reels, videos, links and ideas you save, with reminders and a nudge to come back, so they don&apos;t get lost in the pile.</p>
         <Flash error={sp.error} />
         <div className="flex flex-wrap gap-2">
-          <form action={startGuest}><button className="btn-primary" type="submit">Try as a guest</button></form>
+          <form action={startGuest} className="space-y-2"><TurnstileBox /><button className="btn-primary" type="submit">Try as a guest</button></form>
           <Link href="/register" className="btn-quiet">Create a free account</Link>
         </div>
       </section>

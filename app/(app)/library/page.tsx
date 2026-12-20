@@ -38,6 +38,7 @@ export default async function Library({ searchParams }: { searchParams: Promise<
     query = query.in("id", tagged.length ? tagged : ["00000000-0000-0000-0000-000000000000"]);
   }
   if (sp.status && STATUS_VALUES.includes(sp.status)) query = query.eq("status", sp.status);
+  else query = query.neq("status", "archived"); // archived saves stay out of the way unless asked for
   if (sp.kind && sp.kind in KIND_LABEL) query = query.eq("kind", sp.kind);
   const [{ data, count, error }, { data: tagData }] = await Promise.all([
     query.order("created_at", { ascending: false }).range((page - 1) * PAGE, page * PAGE - 1),
@@ -69,6 +70,7 @@ export default async function Library({ searchParams }: { searchParams: Promise<
           ))}
         </nav>
       )}
+      <p className="flex gap-4 text-meta"><Link href="/library?status=archived" className="text-accent underline">Archived</Link><Link href="/trash" className="text-accent underline">Trash</Link></p>
       {error && <Flash error="Your saves could not be loaded. Check your connection and refresh." />}
       <form className="grid gap-3 sm:grid-cols-4" role="search">
         <input name="q" defaultValue={sp.q ?? ""} className="field sm:col-span-2" placeholder="Search notes, links, tags and titles" aria-label="Search library" />
